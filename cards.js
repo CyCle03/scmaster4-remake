@@ -186,10 +186,10 @@ const STARTER_DECKS = {
 
 // 스토리 모드 스테이지
 const STORY_STAGES = [
-  { id: 'st1', title: '1장. 고블린과 오크의 숲', enemyName: '오크 대족장', deckKey: 'pack_orc_beast', hp: 22, rewardGold: 80,  desc: '초원 경계선을 침범한 오크·고블린 약탈단을 저지하세요.' },
-  { id: 'st2', title: '2장. 얼어붙은 설원',     enemyName: '서리 여왕',   deckKey: 'pack_blizzard',  hp: 25, rewardGold: 100, desc: '빙결 마법과 아이스 드래곤이 버티는 혹한의 땅입니다.' },
-  { id: 'st3', title: '3장. 늑대들의 계곡',     enemyName: '테오 울프',   deckKey: 'pack_wolfrain',  hp: 28, rewardGold: 120, desc: '울프스레인 한 방을 노리는 늑대 군단과의 결전!' },
-  { id: 'st4', title: '4장. 잃어버린 공룡 밀림', enemyName: '쥬라기 수호자',deckKey: 'pack_dino',      hp: 30, rewardGold: 140, desc: '티라노사우루스와 트리케라톱스가 지키는 원시 밀림입니다.' },
-  { id: 'st5', title: '5장. 고대 피라미드와 묘지',enemyName: '리치 킹',    deckKey: 'pack_undead',    hp: 32, rewardGold: 160, desc: '끝없이 부활하는 언데드 군단을 돌파하세요.' },
-  { id: 'st6', title: '최종장. 신들의 성역',     enemyName: '발키리 사령관',deckKey: 'pack_justice',   hp: 35, rewardGold: 220, desc: '신화의 영웅들이 기다리는 최종 관문입니다!' }
+  { id: 'st1', title: '1장. 고블린과 오크의 숲', enemyName: '오크 대족장', deckKey: 'pack_orc_beast', hp: 22, rewardGold: 80,  quote: '크하하! 이 숲을 지나가려면 내 도끼부터 뚫어봐라!', desc: '초원 경계선을 침범한 오크·고블린 약탈단을 저지하세요.' },
+  { id: 'st2', title: '2장. 얼어붙은 설원',     enemyName: '서리 여왕',   deckKey: 'pack_blizzard',  hp: 25, rewardGold: 100, quote: '차가운 블리자드 앞에서 움직일 수 있을까?', desc: '빙결 마법과 아이스 드래곤이 버티는 혹한의 땅입니다.' },
+  { id: 'st3', title: '3장. 늑대들의 계곡',     enemyName: '테오 울프',   deckKey: 'pack_wolfrain',  hp: 28, rewardGold: 120, quote: '울프스레인이 울려 퍼질 때, 승부는 단 한 턴에 끝난다!', desc: '울프스레인 한 방을 노리는 늑대 군단과의 결전!' },
+  { id: 'st4', title: '4장. 잃어버린 공룡 밀림', enemyName: '쥬라기 수호자',deckKey: 'pack_dino',      hp: 30, rewardGold: 140, quote: '원시의 포효를 견딜 수 있다면 덤벼라!', desc: '티라노사우루스와 트리케라톱스가 지키는 원시 밀림입니다.' },
+  { id: 'st5', title: '5장. 고대 피라미드와 묘지',enemyName: '리치 킹',    deckKey: 'pack_undead',    hp: 32, rewardGold: 160, quote: '쓰러뜨려도 소용없다. 언데드 군단은 몇 번이고 되살아난다!', desc: '끝없이 부활하는 언데드 군단을 돌파하세요.' },
+  { id: 'st6', title: '최종장. 신들의 성역',     enemyName: '발키리 사령관',deckKey: 'pack_justice',   hp: 35, rewardGold: 220, quote: '진정한 소울카드마스터의 자격을 증명해 보이거라!', desc: '신화의 영웅들이 기다리는 최종 관문입니다!' }
 ];

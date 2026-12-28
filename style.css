@@ -506,3 +506,41 @@ button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #fbbf2
   justify-content: center;
   margin: 16px 0;
 }
+
+/* Battle Toast & Animations */
+.battle-toast {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.94);
+  border: 2px solid var(--accent);
+  color: #fef08a;
+  padding: 10px 22px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.95rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+  z-index: 60;
+  pointer-events: none;
+  animation: toastPop 0.25s ease;
+}
+@keyframes toastPop {
+  from { opacity: 0; transform: translate(-50%, -10px) scale(0.95); }
+  to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.filter-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  align-items: center;
+}
+.filter-bar select {
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+}

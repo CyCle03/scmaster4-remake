@@ -192,6 +192,7 @@ function startStoryBattle(stageId) {
     aiDeckKey: st.deckKey,
     aiHp: st.hp,
     rewardGold: st.rewardGold,
+    quote: st.quote,
     storyId: st.id
   };
   launchBattle(currentBattleConfig);
@@ -222,12 +223,26 @@ function launchBattle(cfg) {
   }
   const pDeckName = selectedPlayerDeck === 'custom' ? '내 커스텀 덱' : STARTER_DECKS[selectedPlayerDeck].name;
   addLog(`전투 시작! (${pDeckName} vs ${cfg.aiName})`, 'system');
+  if (cfg.quote) {
+    addLog(`${cfg.aiName}: "${cfg.quote}"`, 'ai');
+    showToast(`💬 ${cfg.aiName}: "${cfg.quote}"`, 3200);
+  }
   addLog('=== 1턴: 플레이어의 턴 ===', 'system');
   document.getElementById('ai-name-label').textContent = `🤖 ${cfg.aiName}`;
   document.getElementById('setup-screen').classList.add('hidden');
   document.getElementById('game-screen').classList.remove('hidden');
   document.getElementById('result-modal').classList.add('hidden');
   render();
+}
+
+let toastTimer = null;
+function showToast(msg, ms = 1800) {
+  const el = document.getElementById('battle-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
 function addLog(msg, cls = 'system') {
@@ -308,6 +323,7 @@ function summonUnit(who, opp, cardId, slotIdx) {
     opp.graveyard.push(trapId);
     playSfx('trap');
     addLog(`함정 발동! ${opp.name}의 [${trap.name}]!`, opp.isAi ? 'ai' : 'player');
+    showToast(`🔮 함정 발동: ${trap.name}!`);
     if (trap.effect === 'trap_damage_summon') {
       unit.hp -= trap.value;
       addLog(`[${unit.name}]에게 ${trap.value} 피해!`, 'system');
@@ -328,6 +344,9 @@ function castMagic(who, opp, cardId, targetSlot = null) {
   playSfx('magic');
   who.graveyard.push(cardId);
   addLog(`${who.name}이(가) 마법 [${c.name}] 발동!`, who.isAi ? 'ai' : 'player');
+  if (c.effect === 'wolfrain_burst' || c.effect === 'freeze_all' || c.effect === 'aoe_enemy' || c.effect === 'revive_two') {
+    showToast(`⚡ ${c.name} 발동!`);
+  }
 
   if (c.effect === 'damage_target') {
     if (targetSlot === 1) {
@@ -439,6 +458,7 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
     defenderOwner.graveyard.push(trapId);
     playSfx('trap');
     addLog(`함정 발동! ${defenderOwner.name}의 [${trap.name}]!`, defenderOwner.isAi ? 'ai' : 'player');
+    showToast(`🔮 함정 발동: ${trap.name}!`);
 
     if (trap.effect === 'trap_freeze_attacker') {
       atkUnit.frozenTurns = 1;
@@ -798,7 +818,10 @@ function render() {
   const ai = state.ai;
 
   document.getElementById('turn-label').textContent = `${state.turn}턴 · ${state.active === 'player' ? '내 턴' : 'AI 턴'}`;
-  document.getElementById('end-turn-btn').disabled = state.active !== 'player' || !!state.winner;
+  const readyAttackers = p.slots.filter(u => u && !u.isMaster && u.canAttack && u.frozenTurns === 0).length;
+  const endBtn = document.getElementById('end-turn-btn');
+  endBtn.disabled = state.active !== 'player' || !!state.winner;
+  endBtn.textContent = (state.active === 'player' && readyAttackers > 0) ? `턴 종료 (공격 가능 ${readyAttackers}) ▶` : '턴 종료 ▶';
 
   document.getElementById('ai-hp').textContent = `${ai.hp}/${ai.maxHp}`;
   document.getElementById('ai-mana').textContent = `${ai.mana}/${ai.maxMana}`;
@@ -1115,9 +1138,13 @@ function renderAlbum() {
       </div>`;
   }).join('');
 
+  const fRarity = document.getElementById('album-filter-rarity')?.value || 'ALL';
+  const fElement = document.getElementById('album-filter-element')?.value || 'ALL';
   const grid = document.getElementById('album-grid');
   grid.innerHTML = '';
   Object.values(CARD_DB).forEach(c => {
+    if (fRarity !== 'ALL' && c.rarity !== fRarity) return;
+    if (fElement !== 'ALL' && c.element !== fElement) return;
     const owned = profile.collection[c.id] || 0;
     const reg = !!profile.album[c.id];
     const r = RARITY_INFO[c.rarity];
@@ -1218,9 +1245,48 @@ function renderDeckBuilder() {
   });
 }
 
+function disenchantAllDuplicates() {
+  const dustValues = { N: 10, R: 25, SR: 60, UR: 150 };
+  let totalGold = 0;
+  let totalCards = 0;
+  Object.keys(profile.collection).forEach(id => {
+    const owned = profile.collection[id] || 0;
+    const c = CARD_DB[id];
+    if (owned > 3 && c) {
+      const excess = owned - 3;
+      profile.collection[id] = 3;
+      totalCards += excess;
+      totalGold += excess * (dustValues[c.rarity] || 10);
+    }
+  });
+  if (totalCards === 0) {
+    alert('분해할 4장 이상 초과 보유 카드가 없습니다. (덱 편성용으로 최대 3장까지 자동 보존됩니다)');
+    return;
+  }
+  profile.gold += totalGold;
+  playSfx('magic');
+  saveProfile();
+  alert(`♻ 중복 카드 ${totalCards}장을 분해하여 +${totalGold} G를 획득했습니다!`);
+  renderAllLobby();
+}
+
 function toggleSound() {
   soundEnabled = !soundEnabled;
   document.getElementById('sfx-btn').textContent = soundEnabled ? '🔊 효과음 ON' : '🔇 효과음 OFF';
 }
+
+window.addEventListener('keydown', (e) => {
+  if (!state || state.winner) return;
+  const gameScreen = document.getElementById('game-screen');
+  if (gameScreen.classList.contains('hidden')) return;
+  if (e.code === 'Escape') {
+    state.selectedHandIdx = null;
+    state.selectedAttackerSlot = null;
+    render();
+  } else if (e.code === 'Space' && state.active === 'player') {
+    e.preventDefault();
+    endPlayerTurn();
+  }
+});
 
 window.addEventListener('DOMContentLoaded', renderAllLobby);
