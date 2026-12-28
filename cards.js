@@ -21,6 +21,12 @@ const CARD_DB = {
   f_imp:       { id: 'f_imp',       rarity: 'N',  name: '화염 임프',       type: 'creature', element: 'fire', cost: 1, atk: 2, hp: 2, keywords: ['신속'], desc: '[신속] 소환한 턴에 바로 공격할 수 있습니다.' },
   f_hound:     { id: 'f_hound',     rarity: 'N',  name: '지옥 사냥개',     type: 'creature', element: 'fire', cost: 2, atk: 3, hp: 2, keywords: [], desc: '높은 공격력을 가진 화염의 야수입니다.' },
   f_orc_grunt: { id: 'f_orc_grunt', rarity: 'N',  name: '오크 전사',       type: 'creature', element: 'fire', cost: 2, atk: 3, hp: 3, keywords: [], desc: '전쟁의 함성 팩의 기본 어그로 전사입니다.' },
+  f_orc_bersk: { id: 'f_orc_bersk', rarity: 'R',  name: '오크 버서커',     type: 'creature', element: 'fire', cost: 3, atk: 5, hp: 2, keywords: ['신속'], desc: '[신속] 높은 공격력으로 돌진하는 광전사입니다.' },
+  f_orc_shaman:{ id: 'f_orc_shaman',rarity: 'R',  name: '오크 주술사',     type: 'creature', element: 'fire', cost: 3, atk: 2, hp: 4, keywords: ['원거리'], desc: '[원거리] 후열에서 불의 주술로 적을 태웁니다.' },
+  f_orc_gen:   { id: 'f_orc_gen',   rarity: 'SR', name: '오크 대장군',     type: 'creature', element: 'fire', cost: 5, atk: 6, hp: 6, keywords: ['관통'], desc: '[관통] 불 세트를 두르고 오크 군단을 지휘하는 대장군입니다.' },
+  f_goblin:    { id: 'f_goblin',    rarity: 'N',  name: '고블린',          type: 'creature', element: 'fire', cost: 1, atk: 2, hp: 1, keywords: ['신속'], desc: '[신속] 값싸고 빠른 고블린 정찰병입니다.' },
+  f_goblin_inv:{ id: 'f_goblin_inv',rarity: 'R',  name: '고블린 발명가',   type: 'creature', element: 'fire', cost: 2, atk: 2, hp: 3, keywords: ['원거리'], desc: '[원거리] 폭탄 장치로 원거리를 포격합니다.' },
+  f_goblin_jug:{ id: 'f_goblin_jug',rarity: 'SR', name: '고블린 저거넛',   type: 'creature', element: 'fire', cost: 5, atk: 6, hp: 5, keywords: ['관통'], desc: '[관통] 거대한 공성 병기를 모는 고블린 정예입니다.' },
   f_goblin_l:  { id: 'f_goblin_l',  rarity: 'R',  name: '고블린 로드',     type: 'creature', element: 'fire', cost: 3, atk: 4, hp: 3, keywords: ['신속'], desc: '[신속] 고블린 무리를 지휘하는 군주입니다.' },
   f_salamander:{ id: 'f_salamander',rarity: 'R',  name: '샐러맨더',        type: 'creature', element: 'fire', cost: 3, atk: 4, hp: 3, keywords: ['관통'], desc: '[관통] 적 앞열을 처치하고 남은 피해는 뒤쪽 대상에 입힙니다.' },
   f_orc_chief: { id: 'f_orc_chief', rarity: 'R',  name: '오크 대족장',     type: 'creature', element: 'fire', cost: 4, atk: 5, hp: 4, keywords: ['신속'], desc: '[신속] 오크 부족을 이끌고 즉각 돌격합니다.' },
@@ -65,7 +71,7 @@ const CARD_DB = {
   dn_tyrano:   { id: 'dn_tyrano',   rarity: 'SR', name: '티라노사우루스',  type: 'creature', element: 'fire',   cost: 6, atk: 8, hp: 6, keywords: ['관통'], desc: '[관통] 전장을 찢어발기는 최강의 육식 공룡입니다.' },
   g_blessing:  { id: 'g_blessing',  rarity: 'N',  name: '자연의 축복',     type: 'magic',    element: 'forest', cost: 2, effect: 'buff_all_allies', atk: 1, hp: 2, desc: '필드의 모든 아군 생물에게 ATK +1 / HP +2를 부여합니다.' },
   g_land_forest:{ id:'g_land_forest',rarity:'R',  name: '생명의 숲',       type: 'magic',    element: 'forest', cost: 3, effect: 'buff_element', targetElement: 'forest', atk: 2, hp: 2, desc: '필드의 모든 아군 숲 속성 생물 ATK +2 / HP +2.' },
-  wf_wolfrain: { id: 'wf_wolfrain', rarity: 'SR', name: '울프스레인',      type: 'magic',    element: 'forest', cost: 4, effect: 'wolfrain_burst', atk: 3, hp: 1, desc: '필드의 모든 아군 생물에게 ATK +3 / HP +1 및 [신속]을 부여해 한 방을 노립니다!' },
+  wf_wolfrain: { id: 'wf_wolfrain', rarity: 'SR', name: '울프스레인',      type: 'magic',    element: 'forest', cost: 4, effect: 'wolfrain_burst', atk: 2, hp: 1, desc: '패의 늑대를 복제해 빈 칸에 전개하고 모든 아군에게 ATK +2 / HP +1 및 [신속]을 부여합니다!' },
   g_trap_vine: { id: 'g_trap_vine', rarity: 'N',  name: '가시 덩굴',       type: 'trap',     element: 'forest', cost: 2, trigger: 'on_attack', effect: 'trap_reflect', value: 3, desc: '[함정] 상대가 공격할 때 공격자에게 3 반사 피해를 입힙니다.' },
 
   // === 빛 (Light) ===
@@ -82,6 +88,7 @@ const CARD_DB = {
   l_major_heal:{ id: 'l_major_heal',rarity: 'N',  name: '메이저 힐',       type: 'magic',    element: 'light', cost: 3, effect: 'heal_master', value: 8, desc: '아군 마스터의 체력을 8 회복합니다.' },
   l_peace:     { id: 'l_peace',     rarity: 'R',  name: '평화의 서약',     type: 'magic',    element: 'light', cost: 3, effect: 'freeze_all', value: 0, desc: '모든 적 생물의 다음 턴 공격을 봉인합니다.' },
   l_judgment:  { id: 'l_judgment',  rarity: 'R',  name: '천상의 심판',     type: 'magic',    element: 'light', cost: 4, effect: 'damage_target', value: 6, desc: '적 생물 1체 또는 상대 마스터에게 6 피해를 입힙니다.' },
+  l_blackhole: { id: 'l_blackhole', rarity: 'SR', name: '블랙홀',          type: 'magic',    element: 'light', cost: 5, effect: 'aoe_enemy', value: 4, desc: '빛 속성의 시공 마법으로 모든 적 생물에게 4 피해를 입힙니다.' },
   l_land_light:{ id: 'l_land_light',rarity: 'R',  name: '빛의 성역',       type: 'magic',    element: 'light', cost: 3, effect: 'buff_element', targetElement: 'light', atk: 1, hp: 3, desc: '필드의 모든 아군 빛 속성 생물 ATK +1 / HP +3.' },
   l_trap_shield:{id:'l_trap_shield',rarity: 'N',  name: '신의 가호',       type: 'trap',     element: 'light', cost: 2, trigger: 'on_attack', effect: 'trap_nullify_heal', value: 3, desc: '[함정] 상대의 공격을 무효화하고 아군 마스터 체력을 3 회복.' },
 
@@ -119,7 +126,7 @@ const SHOP_PACKS = {
     currency: 'gold',
     cost: 2000,
     desc: '오크·고블린·늑대·공룡 등 어그로/비트다운 중심 카드 5장 획득',
-    pool: ['f_imp','f_hound','f_orc_grunt','f_goblin_l','f_orc_chief','wf_gray','wf_red','g_wolf','dn_raptor','dn_ptera','dn_tricera','wf_prince','wf_theo','dn_tyrano','wf_wolfrain','f_fireball','g_blessing','f_trap_mine','g_trap_vine']
+    pool: ['f_imp','f_hound','f_orc_grunt','f_orc_bersk','f_orc_shaman','f_orc_gen','f_goblin','f_goblin_inv','f_goblin_l','f_goblin_jug','f_orc_chief','wf_gray','wf_red','g_wolf','dn_raptor','dn_ptera','dn_tricera','wf_prince','wf_theo','dn_tyrano','wf_wolfrain','f_fireball','g_blessing','f_trap_mine','g_trap_vine']
   },
   pack_element: {
     name: '빙결·자연 팩',
@@ -140,7 +147,7 @@ const SHOP_PACKS = {
     currency: 'gold',
     cost: 3000,
     desc: '그리스·이집트 신화(이시스, 포세이돈, 아레스, 발키리)와 드래곤 중심 5장 획득',
-    pool: ['l_cleric','l_priestess','l_paladin','e_sphinx','l_apollon','l_angel','l_valkyrie','l_luminous','e_isis','l_gabriel','w_poseidon','f_ares','f_dragon','ic_dragon','l_major_heal','l_peace','l_judgment','l_trap_shield']
+    pool: ['l_cleric','l_priestess','l_paladin','e_sphinx','l_apollon','l_angel','l_valkyrie','l_luminous','e_isis','l_gabriel','w_poseidon','f_ares','f_dragon','ic_dragon','l_major_heal','l_peace','l_judgment','l_blackhole','l_trap_shield']
   },
   box_rare: {
     name: '레어 상자 (Rare Box)',
@@ -165,10 +172,16 @@ const SHOP_PACKS = {
 // 기본 덱 및 스토리 상대 덱
 const STARTER_DECKS = {
   pack_orc_beast: {
-    name: '[전쟁의 함성 팩] 오크·야수 비트 덱',
+    name: '[불 세트] 오크 군단 덱',
     elementKey: 'fire',
-    desc: '불+숲 혼합 · 저마나 오크와 신속 야수를 빠르게 전개해 몰아치는 어그로 덱',
-    cards: ['f_imp','f_imp','f_orc_grunt','f_orc_grunt','f_goblin_l','g_wolf','g_wolf','wf_red','wf_red','f_orc_chief','f_orc_chief','g_bear','g_blessing','g_blessing','f_fireball','f_fireball','f_trap_mine','g_trap_vine','f_hound','f_hound']
+    desc: '불 중심 · 오크 전사·버서커·주술사·대족장·대장군으로 밀어붙이는 화력 비트 덱',
+    cards: ['f_orc_grunt','f_orc_grunt','f_orc_grunt','f_orc_bersk','f_orc_bersk','f_orc_bersk','f_orc_shaman','f_orc_shaman','f_orc_chief','f_orc_chief','f_orc_gen','f_orc_gen','f_hound','f_hound','f_fireball','f_fireball','f_land_fire','f_land_fire','f_trap_mine','f_trap_mine']
+  },
+  pack_goblin: {
+    name: '[전쟁의 함성] 고블린·폭발 덱',
+    elementKey: 'fire',
+    desc: '불 중심 · 저마나 고블린과 발명가, 고블린 로드, 저거넛으로 빠르게 뚫는 어그로 덱',
+    cards: ['f_goblin','f_goblin','f_goblin','f_goblin_inv','f_goblin_inv','f_goblin_inv','f_goblin_l','f_goblin_l','f_goblin_l','f_goblin_jug','f_goblin_jug','f_imp','f_imp','f_fireball','f_fireball','f_inferno','f_inferno','f_land_fire','f_trap_mine','f_trap_mine']
   },
   pack_egypt: {
     name: '[이집트 신화 팩] 스핑크스·이시스 덱',

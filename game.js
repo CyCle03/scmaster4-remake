@@ -425,6 +425,20 @@ function castMagic(who, opp, cardId, targetSlot = null) {
       u.maxHp += c.hp;
     }
   } else if (c.effect === 'wolfrain_burst') {
+    const wolfInHand = who.hand.filter(id => id.startsWith('wf_') || id === 'g_wolf');
+    const freeSlots = [3, 4, 5, 0, 2].filter(i => who.slots[i] === null);
+    let spawned = 0;
+    while (freeSlots.length > 0 && spawned < 3) {
+      const s = freeSlots.shift();
+      const cloneId = wolfInHand.length > 0 ? wolfInHand[spawned % wolfInHand.length] : 'wf_gray';
+      if (CARD_DB[cloneId]?.type === 'creature') {
+        who.slots[s] = createUnitInstance(cloneId);
+        spawned++;
+      } else {
+        who.slots[s] = createUnitInstance('wf_gray');
+        spawned++;
+      }
+    }
     for (let i = 0; i < 6; i++) {
       const u = who.slots[i];
       if (!u || u.isMaster) continue;
@@ -434,7 +448,7 @@ function castMagic(who, opp, cardId, targetSlot = null) {
       if (!u.keywords.includes('신속')) u.keywords.push('신속');
       if (u.frozenTurns === 0) u.canAttack = true;
     }
-    addLog('울프스레인 발동! 모든 아군 생물이 크게 강화되어 즉시 공격 가능!', 'system');
+    addLog(`울프스레인 발동! 늑대 ${spawned}체 전개 및 전 아군 강화·즉시 공격 가능!`, 'system');
   } else if (c.effect === 'icebolt_target') {
     if (targetSlot === 1) {
       opp.hp = Math.max(0, opp.hp - c.value);
@@ -469,6 +483,9 @@ function castMagic(who, opp, cardId, targetSlot = null) {
   }
   checkWinner();
 }
+
+// 나무위키 기준 속성 상성: 빛 > 어둠 > 물 > 불 > 숲 (> 빛)
+const ELEMENT_ADV = { light: 'dark', dark: 'water', water: 'fire', fire: 'forest', forest: 'light' };
 
 function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
   const atkUnit = attackerOwner.slots[atkSlot];
@@ -520,17 +537,19 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
     const defUnit = defenderOwner.slots[defSlot];
     if (!defUnit) return;
     const defPrevHp = defUnit.hp;
+    const hasAdv = !atkUnit.isMaster && ELEMENT_ADV[atkUnit.element] === defUnit.element;
+    const finalDmg = atkUnit.atk + (hasAdv ? 1 : 0);
 
-    defUnit.hp -= atkUnit.atk;
+    defUnit.hp -= finalDmg;
     if (atkUnit.isMaster) {
       attackerOwner.hp = Math.max(0, attackerOwner.hp - defUnit.atk);
     } else {
       atkUnit.hp -= defUnit.atk;
     }
-    addLog(`[${atkName}](${atkUnit.atk}) ⚔ [${defUnit.name}](${defUnit.atk}) 교전!`, attackerOwner.isAi ? 'ai' : 'player');
+    addLog(`[${atkName}](${finalDmg}${hasAdv ? ' 상성+1' : ''}) ⚔ [${defUnit.name}](${defUnit.atk}) 교전!`, attackerOwner.isAi ? 'ai' : 'player');
 
     if (atkUnit.keywords.includes('흡혈')) {
-      const healAmt = Math.min(atkUnit.atk, defPrevHp);
+      const healAmt = Math.min(finalDmg, defPrevHp);
       attackerOwner.hp = Math.min(attackerOwner.maxHp, attackerOwner.hp + healAmt);
     }
     if (atkUnit.keywords.includes('빙결') && defUnit.hp > 0) {
@@ -542,8 +561,15 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
       defenderOwner.slots[defSlot] = null;
       defenderOwner.graveyard.push(defUnit.cardId);
       addLog(`[${defUnit.name}] 파괴!`, 'system');
-      if (atkUnit.keywords.includes('관통') && atkUnit.atk > defPrevHp) {
-        const overflow = atkUnit.atk - defPrevHp;
+      // 원작 '소울 봉인': 플레이어 마스터로 마지막 일격 시 50% 확률로 해당 생물 카드 획득
+      if (atkUnit.isMaster && !attackerOwner.isAi && CARD_DB[defUnit.cardId] && Math.random() < 0.5) {
+        profile.collection[defUnit.cardId] = (profile.collection[defUnit.cardId] || 0) + 1;
+        saveProfile();
+        addLog(`✨ 소울 봉인 성공! [${defUnit.name}] 카드를 획득했습니다!`, 'player');
+        showToast(`✨ 소울 봉인! [${defUnit.name}] 획득!`);
+      }
+      if (atkUnit.keywords.includes('관통') && finalDmg > defPrevHp) {
+        const overflow = finalDmg - defPrevHp;
         defenderOwner.hp = Math.max(0, defenderOwner.hp - overflow);
         addLog(`[관통] 초과 피해 ${overflow}이(가) ${defenderOwner.name} 마스터에게 적중!`, 'system');
       }
