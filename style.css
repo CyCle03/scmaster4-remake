@@ -554,3 +554,75 @@ button.primary {
 .modal h2 { margin: 0 0 8px; font-size: 1.35rem; }
 .modal p { margin: 0 0 16px; color: var(--muted); font-size: 0.88rem; }
 .hidden { display: none !important; }
+
+/* === PC / 와이드 스크린 최적화 (960px 이상) === */
+@media (min-width: 960px) {
+  .topbar { padding: 10px 24px; }
+  .app-title { font-size: 1.08rem; }
+  .gold-pill { font-size: 0.85rem; padding: 5px 12px; }
+
+  .setup-screen {
+    max-width: 1120px;
+    margin: 14px auto;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+  }
+  .lobby-scroll { padding: 20px 24px; }
+  .hero-banner { height: 210px; }
+  .hero-overlay h1 { font-size: 1.6rem; }
+  .hero-overlay p { font-size: 0.9rem; }
+
+  .deck-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .deck-card { padding: 14px; transition: transform 0.14s ease, border-color 0.14s ease; }
+  .deck-card:hover { transform: translateY(-3px); border-color: #64748b; }
+  .deck-card .deck-name { font-size: 0.9rem; }
+  .deck-card .deck-desc { font-size: 0.78rem; }
+
+  .album-progress { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .collection-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+
+  .bottom-nav { max-width: 1120px; border-radius: 0 0 16px 16px; }
+  .tab-btn { flex-direction: row; gap: 8px; padding: 10px 8px; }
+  .tab-btn:hover { background: rgba(255, 255, 255, 0.05); }
+  .tab-btn small { font-size: 0.85rem; }
+
+  /* PC 배틀 보드 */
+  .game-layout {
+    max-width: 1180px;
+    padding: 12px 24px;
+  }
+  .board-area { gap: 8px; }
+  .player-bar.compact { padding: 8px 14px; }
+  .stat-pill { font-size: 0.84rem; padding: 4px 10px; }
+  .end-turn-btn { padding: 8px 16px; font-size: 0.86rem; }
+  .ticker-text { font-size: 0.84rem; }
+
+  .battlefield { padding: 10px 14px; gap: 8px; }
+  .grid-2x3 { gap: 10px; }
+  .unit { padding: 7px 10px; transition: transform 0.1s ease; }
+  .unit.can-attack:hover { transform: translateY(-2px); cursor: pointer; }
+  .slot.attackable:hover, .slot.targetable:hover, .slot.movable:hover {
+    filter: brightness(1.15);
+    cursor: pointer;
+  }
+  .unit-name { font-size: 0.86rem; }
+  .unit-kw { font-size: 0.72rem; }
+  .unit-stats { font-size: 0.9rem; }
+
+  .mini-inspector { font-size: 0.84rem; padding: 8px 12px; }
+
+  .hand-area { padding: 8px 12px; }
+  .hand-cards { justify-content: center; gap: 10px; }
+  .hand-card {
+    min-width: 132px;
+    max-width: 132px;
+    min-height: 132px;
+    padding: 8px;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .hand-card:hover { transform: translateY(-5px); border-color: #64748b; }
+  .hc-name { font-size: 0.82rem; }
+  .hc-desc { font-size: 0.7rem; }
+  .hc-stats { font-size: 0.82rem; }
+}
