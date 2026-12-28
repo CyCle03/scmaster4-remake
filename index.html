@@ -2,198 +2,214 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>소울카드마스터4 스타일 오프라인 TCG</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b0e17" />
+  <title>소울카드마스터4 스타일 모바일 TCG</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- 상단 모바일 게임 HUD -->
   <header class="topbar">
     <div class="title-badge">
-      <span>🃏 소울카드마스터4 스타일 오프라인 TCG</span>
-      <span class="sub">스토리 · 카드팩 · 앨범 · 2×3 배틀</span>
+      <span class="app-icon">🃏</span>
+      <span class="app-title">소마4 TCG</span>
     </div>
     <div class="topbar-actions">
       <span id="gold-display" class="gold-pill">💰 10,000 G</span>
-      <span id="soul-display" class="gold-pill" style="border-color:#a855f7;color:#e9d5ff;background:rgba(168,85,247,0.18);">💎 2 소울</span>
-      <button id="bgm-btn" onclick="toggleBgm()">🎵 BGM OFF</button>
-      <button onclick="nextBgm()">⏭ 트랙 변경</button>
-      <button id="sfx-btn" onclick="toggleSound()">🔊 효과음 ON</button>
-      <button onclick="backToSetup()">로비로</button>
+      <span id="soul-display" class="gold-pill soul-pill">💎 2</span>
+      <button id="bgm-btn" class="icon-btn" onclick="toggleBgm()" title="BGM">🎵</button>
+      <button class="icon-btn" onclick="nextBgm()" title="다음 곡">⏭</button>
+      <button id="sfx-btn" class="icon-btn" onclick="toggleSound()" title="효과음">🔊</button>
     </div>
   </header>
 
-  <!-- 로비 (스토리 / 자유 배틀 / 카드팩 상점 / 카드 앨범 / 덱 편성) -->
+  <!-- 로비 (모바일 앱 스크롤 영역 + 하단 탭 바) -->
   <section id="setup-screen" class="setup-screen">
-    <div class="hero-banner">
-      <img src="../scmaster4_extracted/assets/res_pad/title_1280-720.png" alt="소울카드마스터4 타이틀" onerror="this.style.display='none'" />
-      <div class="hero-overlay">
-        <h1>소울카드마스터4 스타일 오프라인 TCG</h1>
-        <p>스토리·배틀로 골드를 모아 카드팩을 구매하고, 앨범(N·R·SR)을 완성해 울티메이트(UR) 카드를 해금하세요!</p>
-      </div>
-    </div>
-
-    <div class="nav-tabs">
-      <button class="tab-btn active" data-tab="battle" onclick="switchLobbyTab('battle')">⚔ 자유 배틀</button>
-      <button class="tab-btn" data-tab="story" onclick="switchLobbyTab('story')">📖 스토리 모드</button>
-      <button class="tab-btn" data-tab="shop" onclick="switchLobbyTab('shop')">🎁 카드팩 상점</button>
-      <button class="tab-btn" data-tab="album" onclick="switchLobbyTab('album')">📒 카드 앨범 (UR 해금)</button>
-      <button class="tab-btn" data-tab="equip" onclick="switchLobbyTab('equip')">🎒 장비·강화</button>
-      <button class="tab-btn" data-tab="deckbuilder" onclick="switchLobbyTab('deckbuilder')">🛠 내 덱 편성 (<span id="custom-deck-count">0</span>/20)</button>
-    </div>
-
-    <!-- 탭 1: 자유 배틀 -->
-    <div id="tab-battle" class="lobby-tab">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-        <span style="font-size:0.9rem;color:#cbd5e1;">사용할 덱을 선택하세요 (팩 테마 덱 또는 직접 짠 커스텀 덱)</span>
-        <button onclick="selectCustomDeck()" id="use-custom-btn">🛠 내 커스텀 덱 선택</button>
-      </div>
-      <div id="player-deck-grid" class="deck-grid"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-        <label style="font-size:0.9rem;color:#cbd5e1;">
-          상대 AI 덱:
-          <select id="ai-deck-select" style="background:#1c2336;color:#e2e8f0;border:1px solid #2c3754;padding:6px 10px;border-radius:8px;margin-left:6px;"></select>
-        </label>
-        <button class="primary" style="padding:10px 26px;font-size:0.95rem;" onclick="startFreeBattle()">⚔ 자유 배틀 시작 (승리 +1,500G)</button>
-      </div>
-    </div>
-
-    <!-- 탭 2: 스토리 모드 -->
-    <div id="tab-story" class="lobby-tab hidden">
-      <p class="lead">각 장의 보스를 쓰러뜨리고 골드를 획득하세요. 클리어 후에도 반복 도전해 골드를 모을 수 있습니다.</p>
-      <div id="story-grid" class="section-grid"></div>
-    </div>
-
-    <!-- 탭 3: 카드팩 상점 -->
-    <div id="tab-shop" class="lobby-tab hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;padding:12px 14px;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;">
-        <div>
-          <strong style="color:#e9d5ff;">💎 소울 환전소 (원작 비율: 1 소울 = 5,000 골드)</strong>
-          <div style="font-size:0.78rem;color:var(--muted);">소울로 레어 상자(1소울) · 슈퍼레어 상자(5소울)를 열거나 골드로 환전할 수 있습니다.</div>
-        </div>
-        <div style="display:flex;gap:8px;">
-          <button onclick="exchangeCurrency('gold_to_soul')">5,000 G → +1 소울</button>
-          <button onclick="exchangeCurrency('soul_to_gold')">1 소울 → +5,000 G</button>
+    <div class="lobby-scroll">
+      <div class="hero-banner">
+        <img src="../scmaster4_extracted/assets/res_pad/title_1280-720.png" alt="소울카드마스터4 타이틀" onerror="this.style.display='none'" />
+        <div class="hero-overlay">
+          <span class="hero-tag">MOBILE TCG EDITION</span>
+          <h1>소울카드마스터4</h1>
+          <p>2×3 전술 배틀 · 소울 봉인 · 앨범 UR 해금</p>
         </div>
       </div>
-      <div id="shop-grid" class="section-grid"></div>
-      <div id="pack-open-area" class="hidden" style="margin-top:18px;padding:16px;background:rgba(15,23,42,0.8);border:1px solid var(--accent);border-radius:12px;text-align:center;">
-        <h3 style="margin:0 0 6px;color:#fbbf24;">✨ 카드팩 개봉 결과!</h3>
-        <div id="pack-results" class="pack-results"></div>
+
+      <!-- 탭 1: 자유 배틀 -->
+      <div id="tab-battle" class="lobby-tab">
+        <div class="section-head">
+          <span>출전 덱 선택</span>
+          <button onclick="selectCustomDeck()" id="use-custom-btn">🛠 내 덱</button>
+        </div>
+        <div id="player-deck-grid" class="deck-grid"></div>
+        <div class="battle-launch-bar">
+          <label class="ai-picker">
+            <span>상대</span>
+            <select id="ai-deck-select"></select>
+          </label>
+          <button class="primary launch-btn" onclick="startFreeBattle()">⚔ 대전 시작 (+1,500G)</button>
+        </div>
+      </div>
+
+      <!-- 탭 2: 스토리 모드 -->
+      <div id="tab-story" class="lobby-tab hidden">
+        <p class="lead">스테이지 보스를 격파하고 골드·소울·장비를 파밍하세요.</p>
+        <div id="story-grid" class="section-grid"></div>
+      </div>
+
+      <!-- 탭 3: 카드팩 상점 -->
+      <div id="tab-shop" class="lobby-tab hidden">
+        <div class="exchange-box">
+          <div>
+            <strong>💎 소울 환전소 (1 소울 = 5,000 G)</strong>
+            <div class="sub-txt">레어 상자(1소울) · 슈퍼레어 상자(5소울) 구매 가능</div>
+          </div>
+          <div class="exchange-btns">
+            <button onclick="exchangeCurrency('gold_to_soul')">5,000G → 1💎</button>
+            <button onclick="exchangeCurrency('soul_to_gold')">1💎 → 5,000G</button>
+          </div>
+        </div>
+        <div id="shop-grid" class="section-grid"></div>
+        <div id="pack-open-area" class="pack-open-area hidden">
+          <h3>✨ 카드팩 개봉 결과!</h3>
+          <div id="pack-results" class="pack-results"></div>
+        </div>
+      </div>
+
+      <!-- 탭 4: 카드 앨범 -->
+      <div id="tab-album" class="lobby-tab hidden">
+        <div class="album-head">
+          <div>
+            <strong>🌟 울티메이트(UR) 소환</strong>
+            <div class="sub-txt">N · R · SR 카드를 1장씩 등록하면 랜덤 UR 1장 획득!</div>
+          </div>
+          <div class="album-actions">
+            <button onclick="registerAllToAlbum()">📥 일괄 등록</button>
+            <button onclick="disenchantAllDuplicates()">♻ 중복 분해</button>
+            <button id="summon-ur-btn" class="primary" onclick="summonUltimate()" disabled>🌟 UR 소환</button>
+          </div>
+        </div>
+        <div class="filter-bar">
+          <select id="album-filter-rarity" onchange="renderAlbum()">
+            <option value="ALL">모든 등급</option>
+            <option value="N">노말 (N)</option>
+            <option value="R">레어 (R)</option>
+            <option value="SR">슈퍼레어 (SR)</option>
+            <option value="UR">울티메이트 (UR)</option>
+          </select>
+          <select id="album-filter-element" onchange="renderAlbum()">
+            <option value="ALL">모든 속성</option>
+            <option value="fire">🔥 불</option>
+            <option value="water">💧 물</option>
+            <option value="forest">🌿 숲</option>
+            <option value="light">✨ 빛</option>
+            <option value="dark">🌑 어둠</option>
+          </select>
+        </div>
+        <div id="album-progress" class="album-progress"></div>
+        <div id="album-grid" class="collection-grid"></div>
+      </div>
+
+      <!-- 탭 5: 장비 및 마스터 강화 -->
+      <div id="tab-equip" class="lobby-tab hidden">
+        <div class="album-progress" id="master-upgrade-panel"></div>
+        <div class="section-head"><span>보유 장비 (전투 승리 시 드랍)</span></div>
+        <div id="inventory-grid" class="collection-grid"></div>
+      </div>
+
+      <!-- 탭 6: 내 덱 편성 -->
+      <div id="tab-deckbuilder" class="lobby-tab hidden">
+        <div class="section-head">
+          <span>20장 커스텀 덱 (<span id="custom-deck-count">0</span>/20)</span>
+          <div style="display:flex;gap:6px;">
+            <button onclick="clearCustomDeck()">비우기</button>
+            <button class="primary" onclick="autoFillCustomDeck()">자동 채우기</button>
+          </div>
+        </div>
+        <div id="custom-deck-preview" class="custom-deck-preview"></div>
+        <div id="deckbuilder-grid" class="collection-grid"></div>
       </div>
     </div>
 
-    <!-- 탭 4: 카드 앨범 -->
-    <div id="tab-album" class="lobby-tab hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-        <div>
-          <strong style="font-size:1rem;">울티메이트(UR) 소환 조건:</strong>
-          <span style="font-size:0.86rem;color:var(--muted);">하위 등급(N · R · SR) 카드를 앨범에 1장씩 모두 등록하면 랜덤 UR 카드 1장을 획득합니다!</span>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button onclick="registerAllToAlbum()">📥 보유 카드 일괄 등록</button>
-          <button onclick="disenchantAllDuplicates()">♻ 중복 카드 일괄 분해</button>
-          <button id="summon-ur-btn" class="primary" onclick="summonUltimate()" disabled>🌟 울티메이트 소환</button>
-        </div>
-      </div>
-      <div class="filter-bar">
-        <span style="font-size:0.8rem;color:var(--muted);">필터:</span>
-        <select id="album-filter-rarity" onchange="renderAlbum()">
-          <option value="ALL">모든 등급</option>
-          <option value="N">노말 (N)</option>
-          <option value="R">레어 (R)</option>
-          <option value="SR">슈퍼레어 (SR)</option>
-          <option value="UR">울티메이트 (UR)</option>
-        </select>
-        <select id="album-filter-element" onchange="renderAlbum()">
-          <option value="ALL">모든 속성</option>
-          <option value="fire">🔥 불</option>
-          <option value="water">💧 물</option>
-          <option value="forest">🌿 숲</option>
-          <option value="light">✨ 빛</option>
-          <option value="dark">🌑 어둠</option>
-        </select>
-      </div>
-      <div id="album-progress" class="album-progress"></div>
-      <div id="album-grid" class="collection-grid"></div>
-    </div>
-
-    <!-- 탭 5: 장비 및 마스터 강화 -->
-    <div id="tab-equip" class="lobby-tab hidden">
-      <div class="album-progress" id="master-upgrade-panel"></div>
-      <h3 style="margin:0 0 10px;color:#fbbf24;">보유 장비 인벤토리 (전투 승리 시 파밍)</h3>
-      <div id="inventory-grid" class="collection-grid"></div>
-    </div>
-
-    <!-- 탭 6: 내 덱 편성 -->
-    <div id="tab-deckbuilder" class="lobby-tab hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-        <span>보유 카드를 클릭해 <strong>20장 커스텀 덱</strong>을 구성하세요. (같은 카드 최대 3장)</span>
-        <div style="display:flex;gap:8px;">
-          <button onclick="clearCustomDeck()">비우기</button>
-          <button class="primary" onclick="autoFillCustomDeck()">추천 자동 채우기</button>
-        </div>
-      </div>
-      <div id="custom-deck-preview" style="margin-bottom:14px;padding:10px;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;font-size:0.82rem;line-height:1.6;"></div>
-      <div id="deckbuilder-grid" class="collection-grid"></div>
-    </div>
+    <!-- 모바일 하단 고정 네비게이션 바 -->
+    <nav class="bottom-nav">
+      <button class="tab-btn active" data-tab="battle" onclick="switchLobbyTab('battle')"><span>⚔</span><small>배틀</small></button>
+      <button class="tab-btn" data-tab="story" onclick="switchLobbyTab('story')"><span>📖</span><small>스토리</small></button>
+      <button class="tab-btn" data-tab="shop" onclick="switchLobbyTab('shop')"><span>🎁</span><small>상점</small></button>
+      <button class="tab-btn" data-tab="album" onclick="switchLobbyTab('album')"><span>📒</span><small>앨범</small></button>
+      <button class="tab-btn" data-tab="equip" onclick="switchLobbyTab('equip')"><span>🎒</span><small>장비</small></button>
+      <button class="tab-btn" data-tab="deckbuilder" onclick="switchLobbyTab('deckbuilder')"><span>🛠</span><small>덱</small></button>
+    </nav>
   </section>
 
-  <!-- 메인 게임 화면 -->
+  <!-- 메인 배틀 화면 (모바일 1화면 꽉 차는 카드 보드) -->
   <main id="game-screen" class="game-layout hidden">
     <div class="board-area">
-      <div class="player-bar">
+      <!-- AI 상태 바 -->
+      <div class="player-bar compact">
         <div class="player-stats">
-          <strong id="ai-name-label">🤖 AI 마스터</strong>
+          <strong id="ai-name-label">🤖 AI</strong>
           <span class="stat-pill hp">❤️ <span id="ai-hp">30/30</span></span>
           <span class="stat-pill mana">💎 <span id="ai-mana">2/2</span></span>
-          <span class="stat-pill">🃏 덱 <span id="ai-deck">16장</span> · 패 <span id="ai-hand-count">4장</span></span>
+          <span class="stat-pill">🃏 <span id="ai-deck">16</span> · 패 <span id="ai-hand-count">4</span></span>
         </div>
         <div id="ai-traps" class="trap-slots"></div>
       </div>
 
-      <div class="battlefield">
-        <div class="side-label"><span>상대 진영 (위: 후열 / 아래: 전열)</span><span id="turn-label">1턴 · 내 턴</span></div>
-        <div id="ai-grid" class="grid-2x3"></div>
-        <div class="divider"></div>
-        <div id="player-grid" class="grid-2x3"></div>
-        <div class="side-label"><span>아군 진영 (위: 전열 / 아래: 후열)</span><span>아군 생물 클릭 → 공격·빈칸 이동·자리 교체(턴당 1회) / 마스터도 ⚔2 공격 가능</span></div>
+      <!-- 실시간 배틀 티커 + 로그/나가기 버튼 -->
+      <div class="ticker-bar">
+        <span id="battle-ticker" class="ticker-text">전투 준비 완료!</span>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button class="mini-btn" onclick="toggleLogModal()">📜 로그</button>
+          <button class="mini-btn" onclick="backToSetup()">🚪 나가기</button>
+        </div>
       </div>
 
-      <div class="player-bar">
+      <!-- 2x3 전장 -->
+      <div class="battlefield">
+        <div id="ai-grid" class="grid-2x3"></div>
+        <div class="divider"><span id="turn-label">1턴 · 내 턴</span></div>
+        <div id="player-grid" class="grid-2x3"></div>
+      </div>
+
+      <!-- 플레이어 상태 바 + 턴 종료 -->
+      <div class="player-bar compact">
         <div class="player-stats">
-          <strong>🧑 플레이어</strong>
           <span class="stat-pill hp">❤️ <span id="p-hp">30/30</span></span>
           <span class="stat-pill mana">💎 <span id="p-mana">2/2</span></span>
-          <span class="stat-pill">🃏 덱 <span id="p-deck">16장</span> · 묘지 <span id="p-grave">0장</span></span>
+          <span class="stat-pill">🃏 <span id="p-deck">16</span> · 🪦 <span id="p-grave">0</span></span>
         </div>
-        <div style="display:flex;gap:10px;align-items:center;">
+        <div style="display:flex;gap:6px;align-items:center;">
           <div id="p-traps" class="trap-slots"></div>
-          <button id="end-turn-btn" class="primary" onclick="endPlayerTurn()">턴 종료 ▶</button>
+          <button id="end-turn-btn" class="primary end-turn-btn" onclick="endPlayerTurn()">턴 종료 ▶</button>
         </div>
       </div>
 
+      <!-- 선택 카드 미니 인스펙터 (모바일에서도 바로 보이도록) -->
+      <div id="inspector" class="mini-inspector">카드를 터치하면 능력치·효과가 표시됩니다.</div>
+
+      <!-- 손패 -->
       <div class="hand-area">
-        <div class="hand-header">
-          <span>내 패 (클릭하여 선택 → 빈 칸에 소환 / 마법·함정은 한 번 더 클릭해 발동)</span>
-        </div>
         <div id="hand-cards" class="hand-cards"></div>
       </div>
     </div>
-
-    <aside class="sidebar">
-      <div class="side-card">
-        <h3>카드 상세 정보</h3>
-        <div id="inspector" class="inspector">카드를 클릭하면 능력치와 효과가 표시됩니다.</div>
-      </div>
-      <div class="side-card">
-        <h3>전투 기록</h3>
-        <div id="log-list" class="log-list"></div>
-      </div>
-    </aside>
   </main>
 
   <!-- 배틀 토스트 배너 -->
   <div id="battle-toast" class="battle-toast hidden"></div>
+
+  <!-- 전투 기록 모달 -->
+  <div id="log-modal" class="modal-backdrop hidden" onclick="if(event.target===this) toggleLogModal()">
+    <div class="modal log-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;color:var(--accent);">📜 전투 기록</h3>
+        <button class="mini-btn" onclick="toggleLogModal()">닫기</button>
+      </div>
+      <div id="log-list" class="log-list"></div>
+    </div>
+  </div>
 
   <!-- 승패 모달 -->
   <div id="result-modal" class="modal-backdrop hidden">

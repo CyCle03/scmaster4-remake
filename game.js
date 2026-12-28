@@ -54,9 +54,9 @@ function getMasterStats() {
 function saveProfile() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch (_) {}
   const gEl = document.getElementById('gold-display');
-  if (gEl) gEl.textContent = `💰 ${profile.gold.toLocaleString()} G`;
+  if (gEl) gEl.textContent = `💰 ${profile.gold.toLocaleString()}`;
   const sEl = document.getElementById('soul-display');
-  if (sEl) sEl.textContent = `💎 ${profile.soul} 소울`;
+  if (sEl) sEl.textContent = `💎 ${profile.soul}`;
   const cEl = document.getElementById('custom-deck-count');
   if (cEl) cEl.textContent = profile.customDeck.length;
 }
@@ -86,10 +86,10 @@ function toggleBgm() {
   const btn = document.getElementById('bgm-btn');
   if (bgmEnabled) {
     bgmAudio.play().catch(() => {});
-    btn.textContent = `🎵 BGM ON (${bgmIdx + 1}/${BGM_TRACKS.length})`;
+    btn.textContent = `🎶${bgmIdx + 1}`;
   } else {
     bgmAudio.pause();
-    btn.textContent = '🎵 BGM OFF';
+    btn.textContent = '🎵';
   }
 }
 
@@ -98,7 +98,7 @@ function nextBgm() {
   bgmAudio.src = BGM_TRACKS[bgmIdx];
   if (bgmEnabled) {
     bgmAudio.play().catch(() => {});
-    document.getElementById('bgm-btn').textContent = `🎵 BGM ON (${bgmIdx + 1}/${BGM_TRACKS.length})`;
+    document.getElementById('bgm-btn').textContent = `🎶${bgmIdx + 1}`;
   }
 }
 
@@ -273,6 +273,17 @@ function showToast(msg, ms = 1800) {
 function addLog(msg, cls = 'system') {
   state.logs.unshift({ msg, cls });
   if (state.logs.length > 60) state.logs.pop();
+  const ticker = document.getElementById('battle-ticker');
+  if (ticker) ticker.textContent = msg;
+}
+
+function toggleLogModal() {
+  const m = document.getElementById('log-modal');
+  if (m) m.classList.toggle('hidden');
+}
+
+function vibrate(ms = 12) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
 }
 
 function drawCard(who, silent = false) {
@@ -742,6 +753,7 @@ function runAiTurn() {
 // === UI Interactions ===
 function onHandCardClick(idx) {
   if (!state || state.active !== 'player' || state.winner) return;
+  vibrate(10);
   const cardId = state.player.hand[idx];
   const card = CARD_DB[cardId];
   showInspector(card);
@@ -870,15 +882,12 @@ function onAiSlotClick(slotIdx) {
 
 function showInspector(card, unit = null) {
   const el = ELEMENTS[card.element];
-  const kwText = (card.keywords && card.keywords.length) ? `특수: ${card.keywords.join(', ')}` : '';
+  const kwText = (card.keywords && card.keywords.length) ? ` [${card.keywords.join(',')}]` : '';
   const stats = card.type === 'creature'
-    ? `ATK ${unit ? unit.atk : card.atk} / HP ${unit ? `${unit.hp}/${unit.maxHp}` : card.hp}`
-    : (card.type === 'magic' ? '마법 카드' : '함정 카드');
-  document.getElementById('inspector').innerHTML = `
-    <div style="font-weight:700;color:${el.color};margin-bottom:4px;">${el.icon} ${card.name} (코스트 ${card.cost})</div>
-    <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:6px;">${stats} ${kwText ? '· ' + kwText : ''}</div>
-    <div>${card.desc}</div>
-  `;
+    ? `⚔${unit ? unit.atk : card.atk} ♥${unit ? `${unit.hp}/${unit.maxHp}` : card.hp}`
+    : (card.type === 'magic' ? '마법' : '함정');
+  document.getElementById('inspector').innerHTML =
+    `<strong style="color:${el.color}">${el.icon}${card.name}</strong> (${card.cost}코·${stats}${kwText}) — ${card.desc}`;
 }
 
 function renderUnit(u, isPlayer, slotIdx, validTargets) {
@@ -931,18 +940,18 @@ function render() {
 
   document.getElementById('ai-hp').textContent = `${ai.hp}/${ai.maxHp}`;
   document.getElementById('ai-mana').textContent = `${ai.mana}/${ai.maxMana}`;
-  document.getElementById('ai-deck').textContent = `${ai.deck.length}장`;
-  document.getElementById('ai-hand-count').textContent = `${ai.hand.length}장`;
+  document.getElementById('ai-deck').textContent = `${ai.deck.length}`;
+  document.getElementById('ai-hand-count').textContent = `${ai.hand.length}`;
   document.getElementById('ai-traps').innerHTML = [0, 1].map(i =>
-    `<span class="trap-pip ${i < ai.traps.length ? 'active' : ''}">${i < ai.traps.length ? '🔮 세트됨' : '함정 빈칸'}</span>`
+    `<span class="trap-pip ${i < ai.traps.length ? 'active' : ''}">${i < ai.traps.length ? '🔮' : '·'}</span>`
   ).join('');
 
   document.getElementById('p-hp').textContent = `${p.hp}/${p.maxHp}`;
   document.getElementById('p-mana').textContent = `${p.mana}/${p.maxMana}`;
-  document.getElementById('p-deck').textContent = `${p.deck.length}장`;
-  document.getElementById('p-grave').textContent = `${p.graveyard.length}장`;
+  document.getElementById('p-deck').textContent = `${p.deck.length}`;
+  document.getElementById('p-grave').textContent = `${p.graveyard.length}`;
   document.getElementById('p-traps').innerHTML = [0, 1].map(i =>
-    `<span class="trap-pip ${i < p.traps.length ? 'active' : ''}">${i < p.traps.length ? `🔮 ${CARD_DB[p.traps[i]].name}` : '함정 빈칸'}</span>`
+    `<span class="trap-pip ${i < p.traps.length ? 'active' : ''}">${i < p.traps.length ? `🔮${CARD_DB[p.traps[i]].name.slice(0,3)}` : '함정'}</span>`
   ).join('');
 
   // Valid targets calculation
@@ -1513,7 +1522,7 @@ function disenchantAllDuplicates() {
 
 function toggleSound() {
   soundEnabled = !soundEnabled;
-  document.getElementById('sfx-btn').textContent = soundEnabled ? '🔊 효과음 ON' : '🔇 효과음 OFF';
+  document.getElementById('sfx-btn').textContent = soundEnabled ? '🔊' : '🔇';
 }
 
 window.addEventListener('keydown', (e) => {
