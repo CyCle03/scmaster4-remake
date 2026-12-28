@@ -1,6 +1,7 @@
 // 소울카드마스터4 스타일 오프라인 TCG 엔진 & AI
 
 const MAX_HP = 30;
+const MASTER_ATK = 2;
 const MAX_HAND = 7;
 const MAX_MANA_CAP = 10;
 
@@ -158,7 +159,7 @@ function makePlayer(name, deckCards, isAi, maxHp = MAX_HP) {
     hand: [],
     graveyard: [],
     traps: [],
-    slots: [null, { isMaster: true }, null, null, null, null],
+    slots: [null, { isMaster: true, atk: MASTER_ATK, canAttack: true, keywords: [] }, null, null, null, null],
   };
 }
 
@@ -277,6 +278,7 @@ function createUnitInstance(cardId) {
     maxHp: c.hp,
     keywords: [...c.keywords],
     canAttack: c.keywords.includes('신속'),
+    movedThisTurn: false,
     frozenTurns: 0,
   };
 }
@@ -446,7 +448,8 @@ function castMagic(who, opp, cardId, targetSlot = null) {
 
 function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
   const atkUnit = attackerOwner.slots[atkSlot];
-  if (!atkUnit || !atkUnit.canAttack || atkUnit.frozenTurns > 0) return;
+  if (!atkUnit || !atkUnit.canAttack || (atkUnit.frozenTurns && atkUnit.frozenTurns > 0)) return;
+  const atkName = atkUnit.isMaster ? `${attackerOwner.name}(마스터)` : atkUnit.name;
 
   atkUnit.canAttack = false;
 
@@ -485,7 +488,7 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
   if (defSlot === 1) {
     // Direct attack on Master
     defenderOwner.hp = Math.max(0, defenderOwner.hp - atkUnit.atk);
-    addLog(`[${atkUnit.name}]이(가) ${defenderOwner.name} 마스터에게 ${atkUnit.atk} 직접 피해!`, attackerOwner.isAi ? 'ai' : 'player');
+    addLog(`[${atkName}]이(가) ${defenderOwner.name} 마스터에게 ${atkUnit.atk} 직접 피해!`, attackerOwner.isAi ? 'ai' : 'player');
     if (atkUnit.keywords.includes('흡혈')) {
       attackerOwner.hp = Math.min(attackerOwner.maxHp, attackerOwner.hp + atkUnit.atk);
     }
@@ -495,8 +498,12 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
     const defPrevHp = defUnit.hp;
 
     defUnit.hp -= atkUnit.atk;
-    atkUnit.hp -= defUnit.atk;
-    addLog(`[${atkUnit.name}](${atkUnit.atk}) ⚔ [${defUnit.name}](${defUnit.atk}) 교전!`, attackerOwner.isAi ? 'ai' : 'player');
+    if (atkUnit.isMaster) {
+      attackerOwner.hp = Math.max(0, attackerOwner.hp - defUnit.atk);
+    } else {
+      atkUnit.hp -= defUnit.atk;
+    }
+    addLog(`[${atkName}](${atkUnit.atk}) ⚔ [${defUnit.name}](${defUnit.atk}) 교전!`, attackerOwner.isAi ? 'ai' : 'player');
 
     if (atkUnit.keywords.includes('흡혈')) {
       const healAmt = Math.min(atkUnit.atk, defPrevHp);
@@ -517,10 +524,10 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
         addLog(`[관통] 초과 피해 ${overflow}이(가) ${defenderOwner.name} 마스터에게 적중!`, 'system');
       }
     }
-    if (atkUnit.hp <= 0) {
+    if (!atkUnit.isMaster && atkUnit.hp <= 0) {
       attackerOwner.slots[atkSlot] = null;
       attackerOwner.graveyard.push(atkUnit.cardId);
-      addLog(`[${atkUnit.name}] 파괴!`, 'system');
+      addLog(`[${atkName}] 파괴!`, 'system');
     }
   }
   checkWinner();
@@ -560,7 +567,12 @@ function startTurnFor(who) {
   who.mana = who.maxMana;
   for (let i = 0; i < 6; i++) {
     const u = who.slots[i];
-    if (!u || u.isMaster) continue;
+    if (!u) continue;
+    if (u.isMaster) {
+      u.canAttack = true;
+      continue;
+    }
+    u.movedThisTurn = false;
     if (u.keywords.includes('재생') && u.hp < u.maxHp) {
       u.hp = Math.min(u.maxHp, u.hp + 1);
     }
@@ -718,11 +730,30 @@ function onPlayerSlotClick(slotIdx) {
     }
   }
 
-  // Select attacker
+  // Move or swap selected friendly creature
+  if (state.selectedAttackerSlot !== null && state.selectedAttackerSlot !== 1 && slotIdx !== 1) {
+    const sel = state.player.slots[state.selectedAttackerSlot];
+    if (sel && !sel.isMaster && !sel.movedThisTurn && slotIdx !== state.selectedAttackerSlot) {
+      const dest = state.player.slots[slotIdx];
+      if (!dest || (!dest.isMaster && !dest.movedThisTurn)) {
+        state.player.slots[slotIdx] = sel;
+        state.player.slots[state.selectedAttackerSlot] = dest || null;
+        sel.movedThisTurn = true;
+        if (dest) dest.movedThisTurn = true;
+        addLog(dest ? `[${sel.name}] ↔ [${dest.name}] 자리 교체!` : `[${sel.name}] 진영 이동!`, 'player');
+        state.selectedAttackerSlot = null;
+        render();
+        return;
+      }
+    }
+  }
+
+  // Select attacker (creature or Master)
   const u = state.player.slots[slotIdx];
-  if (u && !u.isMaster) {
-    showInspector(CARD_DB[u.cardId], u);
-    if (u.canAttack && u.frozenTurns === 0) {
+  if (u) {
+    if (!u.isMaster) showInspector(CARD_DB[u.cardId], u);
+    const canSelect = u.isMaster ? u.canAttack : ((u.canAttack && u.frozenTurns === 0) || !u.movedThisTurn);
+    if (canSelect) {
       state.selectedHandIdx = null;
       state.selectedAttackerSlot = (state.selectedAttackerSlot === slotIdx) ? null : slotIdx;
       render();
@@ -782,11 +813,15 @@ function showInspector(card, unit = null) {
 function renderUnit(u, isPlayer, slotIdx, validTargets) {
   if (u && u.isMaster) {
     const owner = isPlayer ? state.player : state.ai;
+    const mClasses = ['unit'];
+    if (isPlayer && state.active === 'player' && u.canAttack) mClasses.push('can-attack');
+    if (isPlayer && state.selectedAttackerSlot === slotIdx) mClasses.push('selected-attacker');
     return `
-      <div class="unit" style="border-color:#eab308;background:rgba(234,179,8,0.12);">
+      <div class="${mClasses.join(' ')}" style="border-color:#eab308;background:rgba(234,179,8,0.12);">
         <div class="unit-top"><span class="unit-name">👑 ${owner.name}</span></div>
         <div class="unit-kw">마스터 (전열 보호)</div>
         <div class="unit-stats">
+          <span class="badge-atk">⚔ ${u.atk}</span>
           <span class="badge-hp">❤️ ${owner.hp}/${owner.maxHp}</span>
         </div>
       </div>`;
@@ -862,11 +897,15 @@ function render() {
   // Render Player Grid (front row 3,4,5 then back row 0,1,2)
   const pGrid = document.getElementById('player-grid');
   pGrid.innerHTML = '';
+  const selUnit = state.selectedAttackerSlot !== null ? p.slots[state.selectedAttackerSlot] : null;
   [3, 4, 5, 0, 1, 2].forEach(i => {
     const div = document.createElement('div');
     div.className = 'slot' + (i === 1 ? ' master-slot' : '');
     if (selectedHandCard && selectedHandCard.type === 'creature' && i !== 1 && p.slots[i] === null) {
       div.classList.add('targetable');
+    } else if (selUnit && !selUnit.isMaster && !selUnit.movedThisTurn && i !== 1 && i !== state.selectedAttackerSlot) {
+      const dest = p.slots[i];
+      if (!dest || (!dest.isMaster && !dest.movedThisTurn)) div.classList.add('movable');
     }
     div.innerHTML = renderUnit(p.slots[i], true, i, []);
     div.onclick = () => onPlayerSlotClick(i);
