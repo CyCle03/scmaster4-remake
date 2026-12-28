@@ -36,6 +36,7 @@
       <button class="tab-btn" data-tab="story" onclick="switchLobbyTab('story')">📖 스토리 모드</button>
       <button class="tab-btn" data-tab="shop" onclick="switchLobbyTab('shop')">🎁 카드팩 상점</button>
       <button class="tab-btn" data-tab="album" onclick="switchLobbyTab('album')">📒 카드 앨범 (UR 해금)</button>
+      <button class="tab-btn" data-tab="equip" onclick="switchLobbyTab('equip')">🎒 장비·강화</button>
       <button class="tab-btn" data-tab="deckbuilder" onclick="switchLobbyTab('deckbuilder')">🛠 내 덱 편성 (<span id="custom-deck-count">0</span>/20)</button>
     </div>
 
@@ -106,7 +107,14 @@
       <div id="album-grid" class="collection-grid"></div>
     </div>
 
-    <!-- 탭 5: 내 덱 편성 -->
+    <!-- 탭 5: 장비 및 마스터 강화 -->
+    <div id="tab-equip" class="lobby-tab hidden">
+      <div class="album-progress" id="master-upgrade-panel"></div>
+      <h3 style="margin:0 0 10px;color:#fbbf24;">보유 장비 인벤토리 (전투 승리 시 파밍)</h3>
+      <div id="inventory-grid" class="collection-grid"></div>
+    </div>
+
+    <!-- 탭 6: 내 덱 편성 -->
     <div id="tab-deckbuilder" class="lobby-tab hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
         <span>보유 카드를 클릭해 <strong>20장 커스텀 덱</strong>을 구성하세요. (같은 카드 최대 3장)</span>

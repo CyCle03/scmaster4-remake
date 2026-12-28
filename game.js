@@ -19,7 +19,13 @@ let profile = loadProfile();
 function loadProfile() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (!p.inventory) p.inventory = {};
+      if (!p.equipped) p.equipped = { weapon: null, armor: null };
+      if (!p.upgrades) p.upgrades = { atkLv: 0, hpLv: 0 };
+      return p;
+    }
   } catch (_) {}
   const initCol = {};
   STARTER_DECKS.pack_orc_beast.cards.forEach(id => { initCol[id] = (initCol[id] || 0) + 1; });
@@ -28,8 +34,19 @@ function loadProfile() {
     collection: initCol,
     album: {},
     clearedStories: [],
-    customDeck: [...STARTER_DECKS.pack_orc_beast.cards]
+    customDeck: [...STARTER_DECKS.pack_orc_beast.cards],
+    inventory: {},
+    equipped: { weapon: null, armor: null },
+    upgrades: { atkLv: 0, hpLv: 0 }
   };
+}
+
+function getMasterStats() {
+  const wp = profile.equipped?.weapon ? ITEM_DB[profile.equipped.weapon] : null;
+  const ar = profile.equipped?.armor ? ITEM_DB[profile.equipped.armor] : null;
+  const atk = MASTER_ATK + (profile.upgrades?.atkLv || 0) + (wp ? wp.atk : 0);
+  const hp = MAX_HP + ((profile.upgrades?.hpLv || 0) * 3) + (ar ? ar.hp : 0);
+  return { atk, hp };
 }
 
 function saveProfile() {
@@ -145,7 +162,7 @@ function shuffle(arr) {
   return a;
 }
 
-function makePlayer(name, deckCards, isAi, maxHp = MAX_HP) {
+function makePlayer(name, deckCards, isAi, maxHp = MAX_HP, masterAtk = MASTER_ATK) {
   const deckIds = shuffle(deckCards);
   // slots: 0,1,2 = back row (1 is Master); 3,4,5 = front row
   return {
@@ -159,7 +176,7 @@ function makePlayer(name, deckCards, isAi, maxHp = MAX_HP) {
     hand: [],
     graveyard: [],
     traps: [],
-    slots: [null, { isMaster: true, atk: MASTER_ATK, canAttack: true, keywords: [] }, null, null, null, null],
+    slots: [null, { isMaster: true, atk: masterAtk, canAttack: true, keywords: [] }, null, null, null, null],
   };
 }
 
@@ -205,8 +222,9 @@ function replayCurrentBattle() {
 
 function launchBattle(cfg) {
   const pCards = getPlayerDeckCards();
-  const p = makePlayer('플레이어', pCards, false, MAX_HP);
-  const ai = makePlayer(cfg.aiName, STARTER_DECKS[cfg.aiDeckKey].cards, true, cfg.aiHp);
+  const mStats = getMasterStats();
+  const p = makePlayer('플레이어', pCards, false, mStats.hp, mStats.atk);
+  const ai = makePlayer(cfg.aiName, STARTER_DECKS[cfg.aiDeckKey].cards, true, cfg.aiHp, MASTER_ATK);
   state = {
     turn: 1,
     active: 'player',
@@ -533,17 +551,35 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
   checkWinner();
 }
 
+function rollItemDrop(isStory, storyId) {
+  const chance = isStory ? 1.0 : 0.65;
+  if (Math.random() > chance) return null;
+  const stageNum = storyId ? parseInt(storyId.replace('st', ''), 10) || 1 : 2;
+  const roll = Math.random();
+  let tier = 'N';
+  if (roll < 0.08 * stageNum) tier = 'UR';
+  else if (roll < 0.22 + 0.06 * stageNum) tier = 'SR';
+  else if (roll < 0.55) tier = 'R';
+  const pool = Object.values(ITEM_DB).filter(it => it.tier === tier);
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  profile.inventory[picked.id] = (profile.inventory[picked.id] || 0) + 1;
+  return picked;
+}
+
 function checkWinner() {
   if (!state || state.winner) return false;
   if (state.ai.hp <= 0) {
     state.winner = 'player';
     const reward = currentBattleConfig ? currentBattleConfig.rewardGold : 90;
     profile.gold += reward;
-    if (currentBattleConfig && currentBattleConfig.storyId && !profile.clearedStories.includes(currentBattleConfig.storyId)) {
+    const isStory = Boolean(currentBattleConfig && currentBattleConfig.storyId);
+    if (isStory && !profile.clearedStories.includes(currentBattleConfig.storyId)) {
       profile.clearedStories.push(currentBattleConfig.storyId);
     }
+    const dropped = rollItemDrop(isStory, currentBattleConfig?.storyId);
     saveProfile();
-    showResult('승리!', `상대 마스터를 쓰러뜨렸습니다! 보상: +${reward} G`);
+    const dropText = dropped ? ` · 🎁 아이템 획득: [${dropped.name}] (${dropped.desc})` : '';
+    showResult('승리!', `상대 마스터를 쓰러뜨렸습니다! 보상: +${reward} G${dropText}`);
     return true;
   }
   if (state.player.hp <= 0) {
@@ -1020,7 +1056,105 @@ function renderAllLobby() {
   renderStory();
   renderShop();
   renderAlbum();
+  renderEquip();
   renderDeckBuilder();
+}
+
+function upgradeMasterStat(kind) {
+  const lv = kind === 'atk' ? (profile.upgrades.atkLv || 0) : (profile.upgrades.hpLv || 0);
+  const cost = (kind === 'atk' ? 80 : 60) * (1 + lv);
+  if (profile.gold < cost) return;
+  profile.gold -= cost;
+  if (kind === 'atk') profile.upgrades.atkLv = lv + 1;
+  else profile.upgrades.hpLv = lv + 1;
+  playSfx('summon');
+  saveProfile();
+  renderEquip();
+}
+
+function equipItem(itemId) {
+  const item = ITEM_DB[itemId];
+  if (!item || !(profile.inventory[itemId] > 0)) return;
+  profile.equipped[item.slot] = (profile.equipped[item.slot] === itemId) ? null : itemId;
+  playSfx('summon');
+  saveProfile();
+  renderEquip();
+}
+
+function sellItem(itemId) {
+  const item = ITEM_DB[itemId];
+  if (!item || !(profile.inventory[itemId] > 0)) return;
+  profile.inventory[itemId] -= 1;
+  if (profile.inventory[itemId] <= 0 && profile.equipped[item.slot] === itemId) {
+    profile.equipped[item.slot] = null;
+  }
+  profile.gold += item.sell;
+  playSfx('magic');
+  saveProfile();
+  renderEquip();
+}
+
+function renderEquip() {
+  const mStats = getMasterStats();
+  const atkLv = profile.upgrades.atkLv || 0;
+  const hpLv = profile.upgrades.hpLv || 0;
+  const atkCost = 80 * (1 + atkLv);
+  const hpCost = 60 * (1 + hpLv);
+  const wpName = profile.equipped.weapon ? ITEM_DB[profile.equipped.weapon].name : '없음';
+  const arName = profile.equipped.armor ? ITEM_DB[profile.equipped.armor].name : '없음';
+
+  const panel = document.getElementById('master-upgrade-panel');
+  if (panel) {
+    panel.innerHTML = `
+      <div class="prog-box">
+        <div style="font-weight:700;color:#fbbf24;margin-bottom:4px;">👑 내 마스터 현재 능력치</div>
+        <div style="font-size:0.86rem;">⚔ 공격력: <strong>${mStats.atk}</strong> · ❤️ 최대 체력: <strong>${mStats.hp}</strong></div>
+        <div style="font-size:0.76rem;color:var(--muted);margin-top:4px;">무기: ${wpName} / 방어구: ${arName}</div>
+      </div>
+      <div class="prog-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-weight:700;font-size:0.85rem;">⚔ 공격력 훈련 (Lv.${atkLv})</div>
+          <div style="font-size:0.75rem;color:var(--muted);">마스터 ATK +1 영구 증가</div>
+        </div>
+        <button class="primary" ${profile.gold < atkCost ? 'disabled' : ''} onclick="upgradeMasterStat('atk')">${atkCost} G</button>
+      </div>
+      <div class="prog-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-weight:700;font-size:0.85rem;">❤️ 체력 훈련 (Lv.${hpLv})</div>
+          <div style="font-size:0.75rem;color:var(--muted);">마스터 HP +3 영구 증가</div>
+        </div>
+        <button class="primary" ${profile.gold < hpCost ? 'disabled' : ''} onclick="upgradeMasterStat('hp')">${hpCost} G</button>
+      </div>
+    `;
+  }
+
+  const grid = document.getElementById('inventory-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  Object.values(ITEM_DB).forEach(it => {
+    const qty = profile.inventory[it.id] || 0;
+    const isEquipped = profile.equipped[it.slot] === it.id;
+    const r = RARITY_INFO[it.tier];
+    const div = document.createElement('div');
+    div.className = `col-card ${qty === 0 ? 'locked' : ''} ${isEquipped ? 'registered' : ''}`;
+    div.innerHTML = `
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span class="rarity-badge" style="color:${r.color};border:1px solid ${r.color};">${r.badge}</span>
+          <span style="font-size:0.72rem;color:#94a3b8;">보유 ${qty}개</span>
+        </div>
+        <div style="font-weight:700;margin-bottom:3px;">${it.slot === 'weapon' ? '🗡' : '🛡'} ${it.name}</div>
+        <div style="font-size:0.72rem;color:var(--muted);">${it.desc}</div>
+      </div>
+      ${qty > 0
+        ? `<div style="display:flex;gap:4px;">
+             <button style="flex:1;padding:4px 6px;font-size:0.74rem;" onclick="equipItem('${it.id}')">${isEquipped ? '해제' : '장착'}</button>
+             <button style="padding:4px 6px;font-size:0.74rem;" onclick="sellItem('${it.id}')">+${it.sell}G</button>
+           </div>`
+        : '<div style="font-size:0.72rem;color:#64748b;">미보유 (전투 파밍)</div>'}
+    `;
+    grid.appendChild(div);
+  });
 }
 
 function renderStory() {

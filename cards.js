@@ -193,3 +193,15 @@ const STORY_STAGES = [
   { id: 'st5', title: '5장. 고대 피라미드와 묘지',enemyName: '리치 킹',    deckKey: 'pack_undead',    hp: 32, rewardGold: 160, quote: '쓰러뜨려도 소용없다. 언데드 군단은 몇 번이고 되살아난다!', desc: '끝없이 부활하는 언데드 군단을 돌파하세요.' },
   { id: 'st6', title: '최종장. 신들의 성역',     enemyName: '발키리 사령관',deckKey: 'pack_justice',   hp: 35, rewardGold: 220, quote: '진정한 소울카드마스터의 자격을 증명해 보이거라!', desc: '신화의 영웅들이 기다리는 최종 관문입니다!' }
 ];
+
+// 파밍 가능한 마스터 장비 아이템 데이터베이스 (무기: 공격력, 방어구: 체력)
+const ITEM_DB = {
+  wp_wood:    { id: 'wp_wood',    name: '수련용 목검',     slot: 'weapon', tier: 'N',  atk: 1, hp: 0,  sell: 20,  desc: '마스터 공격력 +1' },
+  wp_iron:    { id: 'wp_iron',    name: '기사의 철검',     slot: 'weapon', tier: 'R',  atk: 2, hp: 0,  sell: 45,  desc: '마스터 공격력 +2' },
+  wp_flame:   { id: 'wp_flame',   name: '화염의 건틀릿',   slot: 'weapon', tier: 'SR', atk: 3, hp: 0,  sell: 90,  desc: '마스터 공격력 +3' },
+  wp_zeus:    { id: 'wp_zeus',    name: '제우스의 번개창', slot: 'weapon', tier: 'UR', atk: 5, hp: 0,  sell: 180, desc: '마스터 공격력 +5' },
+  ar_leather: { id: 'ar_leather', name: '가죽 갑옷',       slot: 'armor',  tier: 'N',  atk: 0, hp: 4,  sell: 20,  desc: '마스터 최대 체력 +4' },
+  ar_plate:   { id: 'ar_plate',   name: '성기사 판금갑옷', slot: 'armor',  tier: 'R',  atk: 0, hp: 8,  sell: 45,  desc: '마스터 최대 체력 +8' },
+  ar_chalice: { id: 'ar_chalice', name: '천사의 성배',     slot: 'armor',  tier: 'SR', atk: 0, hp: 12, sell: 90,  desc: '마스터 최대 체력 +12' },
+  ar_osiris:  { id: 'ar_osiris',  name: '오시리스의 심장', slot: 'armor',  tier: 'UR', atk: 0, hp: 18, sell: 180, desc: '마스터 최대 체력 +18' },
+};
