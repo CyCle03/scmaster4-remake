@@ -110,31 +110,55 @@ const CARD_DB = {
   ur_tyrano_king:{ id: 'ur_tyrano_king',rarity: 'UR', name: '패왕 티라노',     type: 'creature', element: 'forest', cost: 6, atk: 9, hp: 7, keywords: ['신속', '관통'], desc: '[신속][관통] 고대 밀림의 절대 포식자입니다.' },
 };
 
-// 상점 카드팩 (각 팩 구매 시 5장 획득, N/R/SR 등급별 확률)
+// 상점 카드팩 (골드 구매: 5장) & 소울 상자 (원작: 1소울 = 5,000골드, 레어 상자 1소울 / 슈퍼레어 상자 5소울)
+const SOUL_EXCHANGE_RATE = 5000;
+
 const SHOP_PACKS = {
   pack_war: {
     name: '전쟁의 함성 팩',
-    cost: 100,
+    currency: 'gold',
+    cost: 2000,
     desc: '오크·고블린·늑대·공룡 등 어그로/비트다운 중심 카드 5장 획득',
     pool: ['f_imp','f_hound','f_orc_grunt','f_goblin_l','f_orc_chief','wf_gray','wf_red','g_wolf','dn_raptor','dn_ptera','dn_tricera','wf_prince','wf_theo','dn_tyrano','wf_wolfrain','f_fireball','g_blessing','f_trap_mine','g_trap_vine']
   },
-  pack_myth: {
-    name: '신화·드래곤 팩',
-    cost: 150,
-    desc: '그리스·이집트 신화(이시스, 포세이돈, 아레스, 발키리)와 드래곤 중심 5장 획득',
-    pool: ['l_cleric','l_priestess','l_paladin','e_sphinx','l_apollon','l_angel','l_valkyrie','l_luminous','e_isis','l_gabriel','w_poseidon','f_ares','f_dragon','ic_dragon','l_major_heal','l_peace','l_judgment','l_trap_shield']
+  pack_element: {
+    name: '빙결·자연 팩',
+    currency: 'gold',
+    cost: 2200,
+    desc: '블리자드, 아이스 드래곤, 숲의 궁수, 고대 트렌트 등 제어/수호 카드 5장 획득',
+    pool: ['w_slime','w_merfolk','w_mer_cmd','w_frost','ic_golem','w_kraken','ic_dragon','w_draw','ic_bolt','w_blizzard','w_trap_ice','g_elf','wf_ice','g_treant','g_bear','g_unicorn','g_ancient','g_land_forest']
   },
   pack_undead: {
     name: '망자의 부활 팩',
-    cost: 120,
+    currency: 'gold',
+    cost: 2500,
     desc: '데스 나이트, 서큐버스, 본 드래곤, 레이즈 데드 등 어둠/묘지 소생 카드 5장 획득',
     pool: ['d_bat','d_skeleton','wf_black','d_kerberos','d_vampire','d_succubus','d_deathknight','d_dragon_bone','d_balrog','d_lich','e_tombraid','d_raise_dead','d_undead_leg','d_land_dark','d_trap_curse']
   },
-  pack_element: {
-    name: '빙결·자연 팩',
-    cost: 110,
-    desc: '블리자드, 아이스 드래곤, 숲의 궁수, 고대 트렌트 등 제어/수호 카드 5장 획득',
-    pool: ['w_slime','w_merfolk','w_mer_cmd','w_frost','ic_golem','w_kraken','ic_dragon','w_draw','ic_bolt','w_blizzard','w_trap_ice','g_elf','wf_ice','g_treant','g_bear','g_unicorn','g_ancient','g_land_forest']
+  pack_myth: {
+    name: '신화·드래곤 팩',
+    currency: 'gold',
+    cost: 3000,
+    desc: '그리스·이집트 신화(이시스, 포세이돈, 아레스, 발키리)와 드래곤 중심 5장 획득',
+    pool: ['l_cleric','l_priestess','l_paladin','e_sphinx','l_apollon','l_angel','l_valkyrie','l_luminous','e_isis','l_gabriel','w_poseidon','f_ares','f_dragon','ic_dragon','l_major_heal','l_peace','l_judgment','l_trap_shield']
+  },
+  box_rare: {
+    name: '레어 상자 (Rare Box)',
+    currency: 'soul',
+    cost: 1,
+    guaranteed: 'R',
+    count: 1,
+    desc: '1 소울 소모 · 레어(R) 이상 카드 1장 확정 획득! (SR 등장 확률 상승)',
+    pool: Object.keys(CARD_DB).filter(id => CARD_DB[id].rarity === 'R' || CARD_DB[id].rarity === 'SR')
+  },
+  box_superrare: {
+    name: '슈퍼레어 상자 (SR Box)',
+    currency: 'soul',
+    cost: 5,
+    guaranteed: 'SR',
+    count: 1,
+    desc: '5 소울 소모 · 슈퍼레어(SR) 등급 카드 1장 100% 확정 획득!',
+    pool: Object.keys(CARD_DB).filter(id => CARD_DB[id].rarity === 'SR')
   }
 };
 
@@ -186,12 +210,12 @@ const STARTER_DECKS = {
 
 // 스토리 모드 스테이지
 const STORY_STAGES = [
-  { id: 'st1', title: '1장. 고블린과 오크의 숲', enemyName: '오크 대족장', deckKey: 'pack_orc_beast', hp: 22, rewardGold: 80,  quote: '크하하! 이 숲을 지나가려면 내 도끼부터 뚫어봐라!', desc: '초원 경계선을 침범한 오크·고블린 약탈단을 저지하세요.' },
-  { id: 'st2', title: '2장. 얼어붙은 설원',     enemyName: '서리 여왕',   deckKey: 'pack_blizzard',  hp: 25, rewardGold: 100, quote: '차가운 블리자드 앞에서 움직일 수 있을까?', desc: '빙결 마법과 아이스 드래곤이 버티는 혹한의 땅입니다.' },
-  { id: 'st3', title: '3장. 늑대들의 계곡',     enemyName: '테오 울프',   deckKey: 'pack_wolfrain',  hp: 28, rewardGold: 120, quote: '울프스레인이 울려 퍼질 때, 승부는 단 한 턴에 끝난다!', desc: '울프스레인 한 방을 노리는 늑대 군단과의 결전!' },
-  { id: 'st4', title: '4장. 잃어버린 공룡 밀림', enemyName: '쥬라기 수호자',deckKey: 'pack_dino',      hp: 30, rewardGold: 140, quote: '원시의 포효를 견딜 수 있다면 덤벼라!', desc: '티라노사우루스와 트리케라톱스가 지키는 원시 밀림입니다.' },
-  { id: 'st5', title: '5장. 고대 피라미드와 묘지',enemyName: '리치 킹',    deckKey: 'pack_undead',    hp: 32, rewardGold: 160, quote: '쓰러뜨려도 소용없다. 언데드 군단은 몇 번이고 되살아난다!', desc: '끝없이 부활하는 언데드 군단을 돌파하세요.' },
-  { id: 'st6', title: '최종장. 신들의 성역',     enemyName: '발키리 사령관',deckKey: 'pack_justice',   hp: 35, rewardGold: 220, quote: '진정한 소울카드마스터의 자격을 증명해 보이거라!', desc: '신화의 영웅들이 기다리는 최종 관문입니다!' }
+  { id: 'st1', title: '1장. 고블린과 오크의 숲', enemyName: '오크 대족장', deckKey: 'pack_orc_beast', hp: 22, rewardGold: 2000, rewardSoul: 1, quote: '크하하! 이 숲을 지나가려면 내 도끼부터 뚫어봐라!', desc: '초원 경계선을 침범한 오크·고블린 약탈단을 저지하세요.' },
+  { id: 'st2', title: '2장. 얼어붙은 설원',     enemyName: '서리 여왕',   deckKey: 'pack_blizzard',  hp: 25, rewardGold: 2500, rewardSoul: 1, quote: '차가운 블리자드 앞에서 움직일 수 있을까?', desc: '빙결 마법과 아이스 드래곤이 버티는 혹한의 땅입니다.' },
+  { id: 'st3', title: '3장. 늑대들의 계곡',     enemyName: '테오 울프',   deckKey: 'pack_wolfrain',  hp: 28, rewardGold: 3000, rewardSoul: 1, quote: '울프스레인이 울려 퍼질 때, 승부는 단 한 턴에 끝난다!', desc: '울프스레인 한 방을 노리는 늑대 군단과의 결전!' },
+  { id: 'st4', title: '4장. 잃어버린 공룡 밀림', enemyName: '쥬라기 수호자',deckKey: 'pack_dino',      hp: 30, rewardGold: 3500, rewardSoul: 2, quote: '원시의 포효를 견딜 수 있다면 덤벼라!', desc: '티라노사우루스와 트리케라톱스가 지키는 원시 밀림입니다.' },
+  { id: 'st5', title: '5장. 고대 피라미드와 묘지',enemyName: '리치 킹',    deckKey: 'pack_undead',    hp: 32, rewardGold: 4200, rewardSoul: 2, quote: '쓰러뜨려도 소용없다. 언데드 군단은 몇 번이고 되살아난다!', desc: '끝없이 부활하는 언데드 군단을 돌파하세요.' },
+  { id: 'st6', title: '최종장. 신들의 성역',     enemyName: '발키리 사령관',deckKey: 'pack_justice',   hp: 35, rewardGold: 5500, rewardSoul: 3, quote: '진정한 소울카드마스터의 자격을 증명해 보이거라!', desc: '신화의 영웅들이 기다리는 최종 관문입니다!' }
 ];
 
 // 파밍 가능한 마스터 장비 아이템 데이터베이스 (무기: 공격력, 방어구: 체력)

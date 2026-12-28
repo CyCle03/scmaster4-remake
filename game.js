@@ -13,7 +13,7 @@ let soundEnabled = true;
 let audioCtx = null;
 
 // === 플레이어 프로필 (골드 / 보유 카드 / 앨범 / 스토리 / 커스텀 덱) ===
-const STORAGE_KEY = 'scm4_remake_profile_v1';
+const STORAGE_KEY = 'scm4_remake_profile_v2';
 let profile = loadProfile();
 
 function loadProfile() {
@@ -21,6 +21,7 @@ function loadProfile() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
+      if (typeof p.soul !== 'number') p.soul = 2;
       if (!p.inventory) p.inventory = {};
       if (!p.equipped) p.equipped = { weapon: null, armor: null };
       if (!p.upgrades) p.upgrades = { atkLv: 0, hpLv: 0 };
@@ -30,7 +31,8 @@ function loadProfile() {
   const initCol = {};
   STARTER_DECKS.pack_orc_beast.cards.forEach(id => { initCol[id] = (initCol[id] || 0) + 1; });
   return {
-    gold: 300,
+    gold: 10000,
+    soul: 2,
     collection: initCol,
     album: {},
     clearedStories: [],
@@ -52,7 +54,9 @@ function getMasterStats() {
 function saveProfile() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(profile)); } catch (_) {}
   const gEl = document.getElementById('gold-display');
-  if (gEl) gEl.textContent = `💰 ${profile.gold} G`;
+  if (gEl) gEl.textContent = `💰 ${profile.gold.toLocaleString()} G`;
+  const sEl = document.getElementById('soul-display');
+  if (sEl) sEl.textContent = `💎 ${profile.soul} 소울`;
   const cEl = document.getElementById('custom-deck-count');
   if (cEl) cEl.textContent = profile.customDeck.length;
 }
@@ -195,7 +199,8 @@ function startFreeBattle() {
     aiName: 'AI 마스터',
     aiDeckKey: selectedAiDeck,
     aiHp: MAX_HP,
-    rewardGold: 90,
+    rewardGold: 1500,
+    rewardSoul: 0,
     storyId: null
   };
   launchBattle(currentBattleConfig);
@@ -210,6 +215,7 @@ function startStoryBattle(stageId) {
     aiDeckKey: st.deckKey,
     aiHp: st.hp,
     rewardGold: st.rewardGold,
+    rewardSoul: st.rewardSoul || 1,
     quote: st.quote,
     storyId: st.id
   };
@@ -570,23 +576,26 @@ function checkWinner() {
   if (!state || state.winner) return false;
   if (state.ai.hp <= 0) {
     state.winner = 'player';
-    const reward = currentBattleConfig ? currentBattleConfig.rewardGold : 90;
+    const reward = currentBattleConfig ? currentBattleConfig.rewardGold : 1500;
+    const soulReward = currentBattleConfig ? (currentBattleConfig.rewardSoul || 0) : 0;
     profile.gold += reward;
+    profile.soul += soulReward;
     const isStory = Boolean(currentBattleConfig && currentBattleConfig.storyId);
     if (isStory && !profile.clearedStories.includes(currentBattleConfig.storyId)) {
       profile.clearedStories.push(currentBattleConfig.storyId);
     }
     const dropped = rollItemDrop(isStory, currentBattleConfig?.storyId);
     saveProfile();
+    const soulText = soulReward > 0 ? ` + ${soulReward} 소울` : '';
     const dropText = dropped ? ` · 🎁 아이템 획득: [${dropped.name}] (${dropped.desc})` : '';
-    showResult('승리!', `상대 마스터를 쓰러뜨렸습니다! 보상: +${reward} G${dropText}`);
+    showResult('승리!', `상대 마스터를 쓰러뜨렸습니다! 보상: +${reward.toLocaleString()} G${soulText}${dropText}`);
     return true;
   }
   if (state.player.hp <= 0) {
     state.winner = 'ai';
-    profile.gold += 25;
+    profile.gold += 400;
     saveProfile();
-    showResult('패배...', '아군 마스터의 체력이 0이 되었습니다. (참가 보상 +25 G)');
+    showResult('패배...', '아군 마스터의 체력이 0이 되었습니다. (참가 보상 +400 G)');
     return true;
   }
   return false;
@@ -1062,7 +1071,7 @@ function renderAllLobby() {
 
 function upgradeMasterStat(kind) {
   const lv = kind === 'atk' ? (profile.upgrades.atkLv || 0) : (profile.upgrades.hpLv || 0);
-  const cost = (kind === 'atk' ? 80 : 60) * (1 + lv);
+  const cost = (kind === 'atk' ? 1200 : 1000) * (1 + lv);
   if (profile.gold < cost) return;
   profile.gold -= cost;
   if (kind === 'atk') profile.upgrades.atkLv = lv + 1;
@@ -1098,8 +1107,8 @@ function renderEquip() {
   const mStats = getMasterStats();
   const atkLv = profile.upgrades.atkLv || 0;
   const hpLv = profile.upgrades.hpLv || 0;
-  const atkCost = 80 * (1 + atkLv);
-  const hpCost = 60 * (1 + hpLv);
+  const atkCost = 1200 * (1 + atkLv);
+  const hpCost = 1000 * (1 + hpLv);
   const wpName = profile.equipped.weapon ? ITEM_DB[profile.equipped.weapon].name : '없음';
   const arName = profile.equipped.armor ? ITEM_DB[profile.equipped.armor].name : '없음';
 
@@ -1182,20 +1191,40 @@ function renderStory() {
   });
 }
 
+function exchangeCurrency(dir) {
+  if (dir === 'gold_to_soul') {
+    if (profile.gold < SOUL_EXCHANGE_RATE) return;
+    profile.gold -= SOUL_EXCHANGE_RATE;
+    profile.soul += 1;
+  } else if (dir === 'soul_to_gold') {
+    if (profile.soul < 1) return;
+    profile.soul -= 1;
+    profile.gold += SOUL_EXCHANGE_RATE;
+  }
+  playSfx('magic');
+  saveProfile();
+  renderShop();
+}
+
 function renderShop() {
   const grid = document.getElementById('shop-grid');
   grid.innerHTML = '';
   Object.entries(SHOP_PACKS).forEach(([key, pack]) => {
+    const isSoul = pack.currency === 'soul';
+    const canAfford = isSoul ? profile.soul >= pack.cost : profile.gold >= pack.cost;
+    const priceLabel = isSoul ? `💎 ${pack.cost} 소울` : `💰 ${pack.cost.toLocaleString()} G`;
+    const btnLabel = pack.count === 1 ? '개봉 (1장 확정)' : '구매 (5장)';
     const div = document.createElement('div');
     div.className = 'info-card';
+    if (isSoul) div.style.borderColor = '#a855f7';
     div.innerHTML = `
       <div>
-        <strong style="color:#38bdf8;font-size:0.98rem;">🎁 ${pack.name}</strong>
+        <strong style="color:${isSoul ? '#e9d5ff' : '#38bdf8'};font-size:0.98rem;">🎁 ${pack.name}</strong>
         <p style="font-size:0.78rem;color:var(--muted);margin:6px 0 0;">${pack.desc}</p>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="color:#fde68a;font-weight:800;">${pack.cost} G</span>
-        <button class="primary" ${profile.gold < pack.cost ? 'disabled' : ''} onclick="buyPack('${key}')">구매 (5장)</button>
+        <span style="color:${isSoul ? '#e9d5ff' : '#fde68a'};font-weight:800;">${priceLabel}</span>
+        <button class="primary" ${!canAfford ? 'disabled' : ''} onclick="buyPack('${key}')">${btnLabel}</button>
       </div>
     `;
     grid.appendChild(div);
@@ -1204,20 +1233,33 @@ function renderShop() {
 
 function buyPack(packKey) {
   const pack = SHOP_PACKS[packKey];
-  if (!pack || profile.gold < pack.cost) return;
-  profile.gold -= pack.cost;
+  if (!pack) return;
+  if (pack.currency === 'soul') {
+    if (profile.soul < pack.cost) return;
+    profile.soul -= pack.cost;
+  } else {
+    if (profile.gold < pack.cost) return;
+    profile.gold -= pack.cost;
+  }
   playSfx('magic');
 
   const nPool = pack.pool.filter(id => CARD_DB[id].rarity === 'N');
   const rPool = pack.pool.filter(id => CARD_DB[id].rarity === 'R');
   const srPool = pack.pool.filter(id => CARD_DB[id].rarity === 'SR');
+  const drawCount = pack.count || 5;
 
   const pulled = [];
-  for (let i = 0; i < 5; i++) {
-    const roll = Math.random();
+  for (let i = 0; i < drawCount; i++) {
     let chosenPool = nPool;
-    if (roll < 0.14 && srPool.length) chosenPool = srPool;
-    else if (roll < 0.45 && rPool.length) chosenPool = rPool;
+    if (pack.guaranteed === 'SR') {
+      chosenPool = srPool;
+    } else if (pack.guaranteed === 'R') {
+      chosenPool = (Math.random() < 0.25 && srPool.length) ? srPool : rPool;
+    } else {
+      const roll = Math.random();
+      if (roll < 0.14 && srPool.length) chosenPool = srPool;
+      else if (roll < 0.45 && rPool.length) chosenPool = rPool;
+    }
     if (chosenPool.length === 0) chosenPool = pack.pool;
     const cardId = chosenPool[Math.floor(Math.random() * chosenPool.length)];
     pulled.push(cardId);
@@ -1419,7 +1461,7 @@ function renderDeckBuilder() {
 }
 
 function disenchantAllDuplicates() {
-  const dustValues = { N: 10, R: 25, SR: 60, UR: 150 };
+  const dustValues = { N: 200, R: 500, SR: 1200, UR: 3000 };
   let totalGold = 0;
   let totalCards = 0;
   Object.keys(profile.collection).forEach(id => {
