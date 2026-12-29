@@ -242,3 +242,16 @@ const ITEM_DB = {
   ar_chalice: { id: 'ar_chalice', name: '천사의 성배',     slot: 'armor',  tier: 'SR', atk: 0, hp: 12, sell: 90,  desc: '마스터 최대 체력 +12' },
   ar_osiris:  { id: 'ar_osiris',  name: '오시리스의 심장', slot: 'armor',  tier: 'UR', atk: 0, hp: 18, sell: 180, desc: '마스터 최대 체력 +18' },
 };
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    ELEMENTS,
+    RARITY_INFO,
+    CARD_DB,
+    SOUL_EXCHANGE_RATE,
+    SHOP_PACKS,
+    STARTER_DECKS,
+    STORY_STAGES,
+    ITEM_DB,
+  };
+}

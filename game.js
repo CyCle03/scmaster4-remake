@@ -1,9 +1,4 @@
-// 소울카드마스터4 스타일 오프라인 TCG 엔진 & AI
-
-const MAX_HP = 30;
-const MASTER_ATK = 2;
-const MAX_HAND = 7;
-const MAX_MANA_CAP = 10;
+// 소울카드마스터4 스타일 오프라인 TCG UI & AI 컨트롤러 (코어 규칙은 engine.js 참조)
 
 let state = null;
 let selectedPlayerDeck = 'pack_orc_beast';
@@ -44,11 +39,7 @@ function loadProfile() {
 }
 
 function getMasterStats() {
-  const wp = profile.equipped?.weapon ? ITEM_DB[profile.equipped.weapon] : null;
-  const ar = profile.equipped?.armor ? ITEM_DB[profile.equipped.armor] : null;
-  const atk = MASTER_ATK + (profile.upgrades?.atkLv || 0) + (wp ? wp.atk : 0);
-  const hp = MAX_HP + ((profile.upgrades?.hpLv || 0) * 3) + (ar ? ar.hp : 0);
-  return { atk, hp };
+  return computeMasterStats(profile);
 }
 
 function saveProfile() {
@@ -157,32 +148,7 @@ function playSynthSfx(type) {
   } catch (_) {}
 }
 
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function makePlayer(name, deckCards, isAi, maxHp = MAX_HP, masterAtk = MASTER_ATK) {
-  const deckIds = shuffle(deckCards);
-  // slots: 0,1,2 = back row (1 is Master); 3,4,5 = front row
-  return {
-    name,
-    isAi,
-    hp: maxHp,
-    maxHp: maxHp,
-    mana: 2,
-    maxMana: 2,
-    deck: deckIds,
-    hand: [],
-    graveyard: [],
-    traps: [],
-    slots: [null, { isMaster: true, atk: masterAtk, canAttack: true, keywords: [] }, null, null, null, null],
-  };
-}
+// shuffle, makePlayer 는 engine.js 에서 제공
 
 function getPlayerDeckCards() {
   if (selectedPlayerDeck === 'custom') {
@@ -302,49 +268,7 @@ function drawCard(who, silent = false) {
   who.hand.push(cardId);
 }
 
-function createUnitInstance(cardId) {
-  const c = CARD_DB[cardId];
-  return {
-    cardId,
-    name: c.name,
-    element: c.element,
-    atk: c.atk,
-    hp: c.hp,
-    maxHp: c.hp,
-    keywords: [...c.keywords],
-    canAttack: c.keywords.includes('신속'),
-    movedThisTurn: false,
-    frozenTurns: 0,
-  };
-}
-
-function hasFrontRow(who) {
-  return Boolean(who.slots[3] || who.slots[4] || who.slots[5]);
-}
-
-function getValidAttackTargets(attackerUnit, defender) {
-  const targets = [];
-  const isRanged = attackerUnit.keywords.includes('원거리');
-  const frontExists = hasFrontRow(defender);
-
-  // Check if any Guard unit exists in valid rows
-  const frontGuards = [3, 4, 5].filter(i => defender.slots[i] && defender.slots[i].keywords.includes('수호'));
-
-  if (!isRanged && frontExists) {
-    if (frontGuards.length > 0) return frontGuards;
-    return [3, 4, 5].filter(i => defender.slots[i] !== null);
-  }
-
-  // Can target front row, back row creatures, and Master (slot 1)
-  for (let i = 0; i < 6; i++) {
-    if (i === 1) {
-      if (isRanged || !frontExists) targets.push(1);
-    } else if (defender.slots[i]) {
-      targets.push(i);
-    }
-  }
-  return targets;
-}
+// createUnitInstance, hasFrontRow, getValidAttackTargets 는 engine.js 에서 제공
 
 function summonUnit(who, opp, cardId, slotIdx) {
   const unit = createUnitInstance(cardId);
@@ -495,9 +419,6 @@ function castMagic(who, opp, cardId, targetSlot = null) {
   checkWinner();
 }
 
-// 나무위키 기준 속성 상성: 빛 > 어둠 > 물 > 불 > 숲 (> 빛)
-const ELEMENT_ADV = { light: 'dark', dark: 'water', water: 'fire', fire: 'forest', forest: 'light' };
-
 function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
   const atkUnit = attackerOwner.slots[atkSlot];
   if (!atkUnit || !atkUnit.canAttack || (atkUnit.frozenTurns && atkUnit.frozenTurns > 0)) return;
@@ -548,8 +469,7 @@ function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
     const defUnit = defenderOwner.slots[defSlot];
     if (!defUnit) return;
     const defPrevHp = defUnit.hp;
-    const hasAdv = !atkUnit.isMaster && ELEMENT_ADV[atkUnit.element] === defUnit.element;
-    const finalDmg = atkUnit.atk + (hasAdv ? 1 : 0);
+    const { hasAdv, damage: finalDmg } = computeElementalDamage(atkUnit, defUnit);
 
     defUnit.hp -= finalDmg;
     if (atkUnit.isMaster) {
@@ -1323,11 +1243,7 @@ function buyPack(packKey) {
 }
 
 function getAlbumStats() {
-  const groups = { N: [], R: [], SR: [], UR: [] };
-  Object.values(CARD_DB).forEach(c => groups[c.rarity].push(c));
-  const regCount = (r) => groups[r].filter(c => profile.album[c.id]).length;
-  const allLowerDone = ['N', 'R', 'SR'].every(r => regCount(r) === groups[r].length);
-  return { groups, regCount, allLowerDone };
+  return computeAlbumStats(profile);
 }
 
 function registerCardToAlbum(cardId) {
@@ -1496,24 +1412,11 @@ function renderDeckBuilder() {
 }
 
 function disenchantAllDuplicates() {
-  const dustValues = { N: 200, R: 500, SR: 1200, UR: 3000 };
-  let totalGold = 0;
-  let totalCards = 0;
-  Object.keys(profile.collection).forEach(id => {
-    const owned = profile.collection[id] || 0;
-    const c = CARD_DB[id];
-    if (owned > 3 && c) {
-      const excess = owned - 3;
-      profile.collection[id] = 3;
-      totalCards += excess;
-      totalGold += excess * (dustValues[c.rarity] || 10);
-    }
-  });
+  const { totalCards, totalGold } = disenchantDuplicatesInProfile(profile);
   if (totalCards === 0) {
     alert('분해할 4장 이상 초과 보유 카드가 없습니다. (덱 편성용으로 최대 3장까지 자동 보존됩니다)');
     return;
   }
-  profile.gold += totalGold;
   playSfx('magic');
   saveProfile();
   alert(`♻ 중복 카드 ${totalCards}장을 분해하여 +${totalGold} G를 획득했습니다!`);
