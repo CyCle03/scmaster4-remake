@@ -20,6 +20,10 @@ const {
   computeMasterStats,
   computeAlbumStats,
   disenchantDuplicatesInProfile,
+  drawCardInBattle,
+  summonUnitInBattle,
+  castMagicInBattle,
+  executeAttackInBattle,
 } = require('../engine.js');
 
 test('CARD_DB references in packs, starter decks, and story stages are all valid', () => {
@@ -128,4 +132,86 @@ test('computeAlbumStats detects completion when all N/R/SR cards are registered'
   }
   const stats = computeAlbumStats({ album });
   assert.equal(stats.allLowerDone, true);
+});
+
+test('drawCardInBattle applies fatigue on empty deck and mills on full hand', () => {
+  const p = makePlayer('Hero', [], false);
+  let winnerChecks = 0;
+  drawCardInBattle(p, false, { onCheckWinner: () => { winnerChecks++; } });
+  assert.equal(p.hp, MAX_HP - 2);
+  assert.equal(winnerChecks, 1);
+
+  p.deck = ['f_goblin'];
+  p.hand = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  drawCardInBattle(p, true);
+  assert.equal(p.hand.length, 7);
+  assert.deepEqual(p.graveyard, ['f_goblin']);
+});
+
+test('summonUnitInBattle triggers opponent on_summon damage trap', () => {
+  const p = makePlayer('Hero', [], false);
+  const ai = makePlayer('AI', [], true);
+  const dmgTrap = Object.values(CARD_DB).find(c => c.effect === 'trap_damage_summon');
+  assert.ok(dmgTrap);
+  ai.traps.push(dmgTrap.id);
+
+  summonUnitInBattle(p, ai, 'f_goblin', 3);
+  assert.equal(ai.traps.length, 0);
+  assert.deepEqual(ai.graveyard, [dmgTrap.id]);
+  if (CARD_DB.f_goblin.hp <= dmgTrap.value) {
+    assert.equal(p.slots[3], null);
+    assert.deepEqual(p.graveyard, ['f_goblin']);
+  } else {
+    assert.equal(p.slots[3].hp, CARD_DB.f_goblin.hp - dmgTrap.value);
+  }
+});
+
+test('executeAttackInBattle handles pierce (관통) overflow and lifesteal (흡혈)', () => {
+  const p = makePlayer('Hero', [], false);
+  const ai = makePlayer('AI', [], true);
+  p.hp = 20;
+  p.slots[3] = {
+    cardId: 'test_atk',
+    name: 'Piercer',
+    element: 'fire',
+    atk: 6,
+    hp: 5,
+    maxHp: 5,
+    keywords: ['관통', '흡혈'],
+    canAttack: true,
+    frozenTurns: 0,
+  };
+  ai.slots[3] = {
+    cardId: 'f_goblin',
+    name: 'Goblin',
+    element: 'forest', // fire > forest (+1 -> 7 dmg vs 2 hp -> 5 overflow)
+    atk: 1,
+    hp: 2,
+    maxHp: 2,
+    keywords: [],
+    canAttack: false,
+    frozenTurns: 0,
+  };
+
+  executeAttackInBattle(p, ai, 3, 3);
+  assert.equal(ai.slots[3], null);
+  assert.equal(ai.hp, MAX_HP - 5);
+  assert.equal(p.hp, 22); // healed min(7, 2) = 2
+  assert.equal(p.slots[3].hp, 4); // took 1 counter damage
+});
+
+test('castMagicInBattle resolves wolfrain_burst by spawning wolves and granting 신속', () => {
+  const wolfrain = Object.values(CARD_DB).find(c => c.effect === 'wolfrain_burst');
+  assert.ok(wolfrain);
+  const p = makePlayer('Hero', [], false);
+  const ai = makePlayer('AI', [], true);
+  p.hand = ['wf_gray'];
+
+  castMagicInBattle(p, ai, wolfrain.id);
+  const summoned = [0, 2, 3, 4, 5].filter(i => p.slots[i] !== null);
+  assert.equal(summoned.length, 3);
+  for (const s of summoned) {
+    assert.equal(p.slots[s].canAttack, true);
+    assert.ok(p.slots[s].keywords.includes('신속'));
+  }
 });

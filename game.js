@@ -252,266 +252,33 @@ function vibrate(ms = 12) {
   try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
 }
 
+const _battleHooks = {
+  onLog: addLog,
+  onSfx: playSfx,
+  onToast: showToast,
+  onCheckWinner: checkWinner,
+  onSoulSeal: (defUnit) => {
+    profile.collection[defUnit.cardId] = (profile.collection[defUnit.cardId] || 0) + 1;
+    saveProfile();
+    addLog(`✨ 소울 봉인 성공! [${defUnit.name}] 카드를 획득했습니다!`, 'player');
+    showToast(`✨ 소울 봉인! [${defUnit.name}] 획득!`);
+  },
+};
+
 function drawCard(who, silent = false) {
-  if (who.deck.length === 0) {
-    who.hp = Math.max(0, who.hp - 2);
-    if (!silent) addLog(`${who.name}의 덱이 고갈되어 탈진 피해 2!`, who.isAi ? 'ai' : 'player');
-    checkWinner();
-    return;
-  }
-  const cardId = who.deck.pop();
-  if (who.hand.length >= MAX_HAND) {
-    who.graveyard.push(cardId);
-    if (!silent) addLog(`${who.name}의 패가 가득 차 ${CARD_DB[cardId].name}이(가) 묘지로 갔습니다.`, who.isAi ? 'ai' : 'player');
-    return;
-  }
-  who.hand.push(cardId);
+  drawCardInBattle(who, silent, _battleHooks);
 }
 
-// createUnitInstance, hasFrontRow, getValidAttackTargets 는 engine.js 에서 제공
-
 function summonUnit(who, opp, cardId, slotIdx) {
-  const unit = createUnitInstance(cardId);
-  who.slots[slotIdx] = unit;
-  playSfx('summon');
-  addLog(`${who.name}이(가) [${unit.name}]을(를) 소환했습니다.`, who.isAi ? 'ai' : 'player');
-
-  // Check opponent on_summon traps
-  const trapIdx = opp.traps.findIndex(t => CARD_DB[t].trigger === 'on_summon');
-  if (trapIdx !== -1) {
-    const trapId = opp.traps.splice(trapIdx, 1)[0];
-    const trap = CARD_DB[trapId];
-    opp.graveyard.push(trapId);
-    playSfx('trap');
-    addLog(`함정 발동! ${opp.name}의 [${trap.name}]!`, opp.isAi ? 'ai' : 'player');
-    showToast(`🔮 함정 발동: ${trap.name}!`);
-    if (trap.effect === 'trap_damage_summon') {
-      unit.hp -= trap.value;
-      addLog(`[${unit.name}]에게 ${trap.value} 피해!`, 'system');
-      if (unit.hp <= 0) {
-        who.slots[slotIdx] = null;
-        who.graveyard.push(unit.cardId);
-        addLog(`[${unit.name}]이(가) 함정에 의해 파괴되었습니다.`, 'system');
-      }
-    } else if (trap.effect === 'trap_weaken_summon') {
-      unit.atk = Math.max(0, unit.atk - trap.value);
-      addLog(`[${unit.name}]의 공격력이 ${trap.value} 감소했습니다.`, 'system');
-    }
-  }
+  summonUnitInBattle(who, opp, cardId, slotIdx, _battleHooks);
 }
 
 function castMagic(who, opp, cardId, targetSlot = null) {
-  const c = CARD_DB[cardId];
-  playSfx('magic');
-  who.graveyard.push(cardId);
-  addLog(`${who.name}이(가) 마법 [${c.name}] 발동!`, who.isAi ? 'ai' : 'player');
-  if (c.effect === 'wolfrain_burst' || c.effect === 'freeze_all' || c.effect === 'aoe_enemy' || c.effect === 'revive_two') {
-    showToast(`⚡ ${c.name} 발동!`);
-  }
-
-  if (c.effect === 'damage_target') {
-    if (targetSlot === 1) {
-      opp.hp = Math.max(0, opp.hp - c.value);
-      addLog(`${opp.name} 마스터에게 ${c.value} 피해!`, 'system');
-    } else if (opp.slots[targetSlot]) {
-      const u = opp.slots[targetSlot];
-      u.hp -= c.value;
-      addLog(`[${u.name}]에게 ${c.value} 피해!`, 'system');
-      if (u.hp <= 0) {
-        opp.slots[targetSlot] = null;
-        opp.graveyard.push(u.cardId);
-        addLog(`[${u.name}] 처치!`, 'system');
-      }
-    }
-  } else if (c.effect === 'aoe_enemy') {
-    for (let i = 0; i < 6; i++) {
-      if (i === 1 || !opp.slots[i]) continue;
-      opp.slots[i].hp -= c.value;
-      if (opp.slots[i].hp <= 0) {
-        addLog(`[${opp.slots[i].name}] 처치!`, 'system');
-        opp.graveyard.push(opp.slots[i].cardId);
-        opp.slots[i] = null;
-      }
-    }
-  } else if (c.effect === 'freeze_all') {
-    for (let i = 0; i < 6; i++) {
-      if (i === 1 || !opp.slots[i]) continue;
-      opp.slots[i].hp -= c.value;
-      opp.slots[i].frozenTurns = 1;
-      opp.slots[i].canAttack = false;
-      if (opp.slots[i].hp <= 0) {
-        addLog(`[${opp.slots[i].name}] 빙결 후 처치!`, 'system');
-        opp.graveyard.push(opp.slots[i].cardId);
-        opp.slots[i] = null;
-      }
-    }
-  } else if (c.effect === 'draw_cards') {
-    for (let k = 0; k < c.value; k++) drawCard(who);
-  } else if (c.effect === 'heal_master') {
-    who.hp = Math.min(who.maxHp, who.hp + c.value);
-    addLog(`${who.name} 마스터 체력 +${c.value} 회복!`, 'system');
-  } else if (c.effect === 'buff_all_allies' || c.effect === 'buff_element') {
-    for (let i = 0; i < 6; i++) {
-      const u = who.slots[i];
-      if (!u || u.isMaster) continue;
-      if (c.effect === 'buff_element' && u.element !== c.targetElement) continue;
-      u.atk += c.atk;
-      u.hp += c.hp;
-      u.maxHp += c.hp;
-    }
-  } else if (c.effect === 'wolfrain_burst') {
-    const wolfInHand = who.hand.filter(id => id.startsWith('wf_') || id === 'g_wolf');
-    const freeSlots = [3, 4, 5, 0, 2].filter(i => who.slots[i] === null);
-    let spawned = 0;
-    while (freeSlots.length > 0 && spawned < 3) {
-      const s = freeSlots.shift();
-      const cloneId = wolfInHand.length > 0 ? wolfInHand[spawned % wolfInHand.length] : 'wf_gray';
-      if (CARD_DB[cloneId]?.type === 'creature') {
-        who.slots[s] = createUnitInstance(cloneId);
-        spawned++;
-      } else {
-        who.slots[s] = createUnitInstance('wf_gray');
-        spawned++;
-      }
-    }
-    for (let i = 0; i < 6; i++) {
-      const u = who.slots[i];
-      if (!u || u.isMaster) continue;
-      u.atk += c.atk;
-      u.hp += c.hp;
-      u.maxHp += c.hp;
-      if (!u.keywords.includes('신속')) u.keywords.push('신속');
-      if (u.frozenTurns === 0) u.canAttack = true;
-    }
-    addLog(`울프스레인 발동! 늑대 ${spawned}체 전개 및 전 아군 강화·즉시 공격 가능!`, 'system');
-  } else if (c.effect === 'icebolt_target') {
-    if (targetSlot === 1) {
-      opp.hp = Math.max(0, opp.hp - c.value);
-      addLog(`${opp.name} 마스터에게 냉기 피해 ${c.value}!`, 'system');
-    } else if (opp.slots[targetSlot]) {
-      const u = opp.slots[targetSlot];
-      u.hp -= c.value;
-      u.frozenTurns = 1;
-      u.canAttack = false;
-      addLog(`[${u.name}]에게 ${c.value} 피해 및 빙결!`, 'system');
-      if (u.hp <= 0) {
-        opp.slots[targetSlot] = null;
-        opp.graveyard.push(u.cardId);
-        addLog(`[${u.name}] 처치!`, 'system');
-      }
-    }
-  } else if (c.effect === 'revive_one' || c.effect === 'revive_two') {
-    const count = c.effect === 'revive_two' ? 2 : 1;
-    const deadCreatures = who.graveyard.filter(id => CARD_DB[id].type === 'creature');
-    let revived = 0;
-    const freeSlots = [3, 4, 5, 0, 2].filter(i => who.slots[i] === null);
-    while (revived < count && deadCreatures.length > 0 && freeSlots.length > 0) {
-      const rIdx = Math.floor(Math.random() * deadCreatures.length);
-      const revId = deadCreatures.splice(rIdx, 1)[0];
-      const gIdx = who.graveyard.indexOf(revId);
-      if (gIdx !== -1) who.graveyard.splice(gIdx, 1);
-      const s = freeSlots.shift();
-      who.slots[s] = createUnitInstance(revId);
-      addLog(`묘지에서 [${CARD_DB[revId].name}] 부활!`, 'system');
-      revived++;
-    }
-  }
-  checkWinner();
+  castMagicInBattle(who, opp, cardId, targetSlot, _battleHooks);
 }
 
 function executeAttack(attackerOwner, defenderOwner, atkSlot, defSlot) {
-  const atkUnit = attackerOwner.slots[atkSlot];
-  if (!atkUnit || !atkUnit.canAttack || (atkUnit.frozenTurns && atkUnit.frozenTurns > 0)) return;
-  const atkName = atkUnit.isMaster ? `${attackerOwner.name}(마스터)` : atkUnit.name;
-
-  atkUnit.canAttack = false;
-
-  // Check defender on_attack traps
-  const trapIdx = defenderOwner.traps.findIndex(t => CARD_DB[t].trigger === 'on_attack');
-  if (trapIdx !== -1) {
-    const trapId = defenderOwner.traps.splice(trapIdx, 1)[0];
-    const trap = CARD_DB[trapId];
-    defenderOwner.graveyard.push(trapId);
-    playSfx('trap');
-    addLog(`함정 발동! ${defenderOwner.name}의 [${trap.name}]!`, defenderOwner.isAi ? 'ai' : 'player');
-    showToast(`🔮 함정 발동: ${trap.name}!`);
-
-    if (trap.effect === 'trap_freeze_attacker') {
-      atkUnit.frozenTurns = 1;
-      addLog(`[${atkUnit.name}]의 공격이 무효화되고 빙결되었습니다!`, 'system');
-      return;
-    } else if (trap.effect === 'trap_nullify_heal') {
-      defenderOwner.hp = Math.min(defenderOwner.maxHp, defenderOwner.hp + trap.value);
-      addLog(`공격 무효화 및 ${defenderOwner.name} 체력 +${trap.value} 회복!`, 'system');
-      return;
-    } else if (trap.effect === 'trap_reflect') {
-      atkUnit.hp -= trap.value;
-      addLog(`[${atkUnit.name}]에게 반사 피해 ${trap.value}!`, 'system');
-      if (atkUnit.hp <= 0) {
-        attackerOwner.slots[atkSlot] = null;
-        attackerOwner.graveyard.push(atkUnit.cardId);
-        addLog(`[${atkUnit.name}]이(가) 반사 피해로 파괴되었습니다.`, 'system');
-        return;
-      }
-    }
-  }
-
-  playSfx('attack');
-
-  if (defSlot === 1) {
-    // Direct attack on Master
-    defenderOwner.hp = Math.max(0, defenderOwner.hp - atkUnit.atk);
-    addLog(`[${atkName}]이(가) ${defenderOwner.name} 마스터에게 ${atkUnit.atk} 직접 피해!`, attackerOwner.isAi ? 'ai' : 'player');
-    if (atkUnit.keywords.includes('흡혈')) {
-      attackerOwner.hp = Math.min(attackerOwner.maxHp, attackerOwner.hp + atkUnit.atk);
-    }
-  } else {
-    const defUnit = defenderOwner.slots[defSlot];
-    if (!defUnit) return;
-    const defPrevHp = defUnit.hp;
-    const { hasAdv, damage: finalDmg } = computeElementalDamage(atkUnit, defUnit);
-
-    defUnit.hp -= finalDmg;
-    if (atkUnit.isMaster) {
-      attackerOwner.hp = Math.max(0, attackerOwner.hp - defUnit.atk);
-    } else {
-      atkUnit.hp -= defUnit.atk;
-    }
-    addLog(`[${atkName}](${finalDmg}${hasAdv ? ' 상성+1' : ''}) ⚔ [${defUnit.name}](${defUnit.atk}) 교전!`, attackerOwner.isAi ? 'ai' : 'player');
-
-    if (atkUnit.keywords.includes('흡혈')) {
-      const healAmt = Math.min(finalDmg, defPrevHp);
-      attackerOwner.hp = Math.min(attackerOwner.maxHp, attackerOwner.hp + healAmt);
-    }
-    if (atkUnit.keywords.includes('빙결') && defUnit.hp > 0) {
-      defUnit.frozenTurns = 1;
-      addLog(`[${defUnit.name}]이(가) 빙결되었습니다!`, 'system');
-    }
-
-    if (defUnit.hp <= 0) {
-      defenderOwner.slots[defSlot] = null;
-      defenderOwner.graveyard.push(defUnit.cardId);
-      addLog(`[${defUnit.name}] 파괴!`, 'system');
-      // 원작 '소울 봉인': 플레이어 마스터로 마지막 일격 시 50% 확률로 해당 생물 카드 획득
-      if (atkUnit.isMaster && !attackerOwner.isAi && CARD_DB[defUnit.cardId] && Math.random() < 0.5) {
-        profile.collection[defUnit.cardId] = (profile.collection[defUnit.cardId] || 0) + 1;
-        saveProfile();
-        addLog(`✨ 소울 봉인 성공! [${defUnit.name}] 카드를 획득했습니다!`, 'player');
-        showToast(`✨ 소울 봉인! [${defUnit.name}] 획득!`);
-      }
-      if (atkUnit.keywords.includes('관통') && finalDmg > defPrevHp) {
-        const overflow = finalDmg - defPrevHp;
-        defenderOwner.hp = Math.max(0, defenderOwner.hp - overflow);
-        addLog(`[관통] 초과 피해 ${overflow}이(가) ${defenderOwner.name} 마스터에게 적중!`, 'system');
-      }
-    }
-    if (!atkUnit.isMaster && atkUnit.hp <= 0) {
-      attackerOwner.slots[atkSlot] = null;
-      attackerOwner.graveyard.push(atkUnit.cardId);
-      addLog(`[${atkName}] 파괴!`, 'system');
-    }
-  }
-  checkWinner();
+  executeAttackInBattle(attackerOwner, defenderOwner, atkSlot, defSlot, _battleHooks);
 }
 
 function rollItemDrop(isStory, storyId) {
